@@ -26,3 +26,28 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 - Tchau: girar o braço no ombro com seno.
 - Coração: pulsar com escala em seno, sair do olho e subir sumindo.
 - Tela cheia no celular, sem @ para postar, sem crédito de terceiros.
+
+## Arsenal completo (25+ ferramentas)
+13. **Babylon.js** — 3D completo com editor.
+14. **Zdog** — pseudo-3D fofo em canvas.
+15. **Mo.js** — explosões e bursts de movimento.
+16. **Lottie / lottie-web** — animações prontas do After Effects.
+17. **Rive** — animação interativa de personagem.
+18. **Spine / DragonBones** — esqueleto 2D de personagem.
+19. **Aseprite** — editor profissional de pixel art (pago, referência).
+20. **Piskel** — sprite pixel grátis no navegador.
+21. **Tiled** — mapas 2D para cenários/jogos.
+22. **Howler.js** — som nas animações/jogos.
+23. **Tone.js** — música gerada por código.
+24. **Shaders (GLSL)** — galáxia, nebulosa, água, fogo realistas.
+25. **canvas-record / CCapture** — gravar canvas em vídeo.
+26. **FFmpeg** — renderizar frames em MP4 liso (já usamos).
+27. **Playwright** — capturar frames um a um (já usamos).
+
+## Para cada pedido, a ferramenta certa
+- Galáxia/espaço: shaders GLSL + tsParticles + Three.js.
+- Personagem pixel: matriz de código + Piskel + PixiJS.
+- Flores/buquê: p5.js + Canvas.
+- Coração/confete: canvas-confetti + GSAP.
+- 3D: Three.js ou Babylon.js.
+- Joguinho: Phaser + Tiled + Howler.
