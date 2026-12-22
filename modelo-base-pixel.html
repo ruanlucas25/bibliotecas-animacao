@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modelo base pixel — Ruan</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas{display:block;width:100vw;height:100dvh;image-rendering:pixelated}
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<script>
+// ===== MODELO BASE DO RUAN — mude só aqui =====
+const CONFIG = {
+  fundo: "#000000",
+  fpsPixel: 10,          // ritmo pixel: 8 a 12. Menor = mais devagar
+  velocidade: 1,         // 0.5 = metade da velocidade | 2 = dobro
+  corCoracao: "#ff4d8d",
+  corBrilho: "#ffffff",
+  tamanhoPixel: 14       // maior = pixel maior e mais leve no celular
+};
+// Sem @ (pra postar), sem crédito de terceiros, tela cheia no POCO.
+
+const canvas = document.getElementById("tela");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0;
+
+function ajustarTela() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // trava pra não pesar
+  W = Math.floor(innerWidth * dpr);
+  H = Math.floor(innerHeight * dpr);
+  canvas.width = W; canvas.height = H;
+  ctx.imageSmoothingEnabled = false; // pixel nítido, sem borrar
+}
+addEventListener("resize", ajustarTela);
+ajustarTela();
+
+// Desenha 1 pixel quadrado na grade
+function pixel(gx, gy, cor, tamanho = CONFIG.tamanhoPixel) {
+  ctx.fillStyle = cor;
+  ctx.fillRect(Math.round(gx * tamanho), Math.round(gy * tamanho), tamanho, tamanho);
+}
+
+// Coração pixel a partir de uma matriz (1 = pinta, 0 = vazio)
+const CORACAO = [
+  "01100110",
+  "11111111",
+  "11111111",
+  "01111110",
+  "00111100",
+  "00011000"
+];
+function desenharCoracao(centroX, centroY, escala, cor) {
+  const t = CONFIG.tamanhoPixel * escala;
+  CORACAO.forEach((linha, y) => {
+    [...linha].forEach((c, x) => {
+      if (c === "1") {
+        ctx.fillStyle = cor;
+        ctx.fillRect(centroX + (x - 4) * t, centroY + (y - 3) * t, t, t);
+      }
+    });
+  });
+}
+
+// Brilho que pisca (estrela de 4 pontas)
+function brilho(x, y, tamanho, alfa) {
+  ctx.save();
+  ctx.globalAlpha = alfa;
+  ctx.fillStyle = CONFIG.corBrilho;
+  const t = tamanho;
+  ctx.fillRect(x - t / 2, y - t * 2, t, t * 4);
+  ctx.fillRect(x - t * 2, y - t / 2, t * 4, t);
+  ctx.restore();
+}
+
+// Piscar: verdadeiro por 200ms a cada 3 segundos
+function estaPiscando(tempo) {
+  return (tempo % 3) < 0.2;
+}
+
+const brilhos = Array.from({length: 28}, (_, i) => ({
+  x: (i * 137.5 % 100) / 100,
+  y: (i * 89.3 % 100) / 100,
+  fase: i * 0.7
+}));
+
+let inicio = performance.now();
+function desenhar(agora) {
+  // Tempo quantizado = ritmo pixel (não liso demais)
+  const bruto = (agora - inicio) / 1000 * CONFIG.velocidade;
+  const tempo = Math.floor(bruto * CONFIG.fpsPixel) / CONFIG.fpsPixel;
+
+  ctx.fillStyle = CONFIG.fundo;
+  ctx.fillRect(0, 0, W, H);
+
+  brilhos.forEach(b => {
+    const alfa = 0.25 + 0.75 * Math.abs(Math.sin(tempo * 2 + b.fase));
+    brilho(b.x * W, b.y * H, CONFIG.tamanhoPixel * 0.35, alfa);
+  });
+
+  // Coração pulsando no centro (batida com seno)
+  const batida = 1 + Math.sin(tempo * Math.PI * 2) * 0.12;
+  desenharCoracao(W / 2, H / 2, batida * (Math.min(W, H) / 420), CONFIG.corCoracao);
+
+  // Coraçãozinho que sobe a cada piscada
+  if (estaPiscando(tempo)) {
+    desenharCoracao(W / 2, H / 2 - Math.min(W, H) * 0.28, 0.45, "#ff8fb8");
+  }
+
+  requestAnimationFrame(desenhar);
+}
+requestAnimationFrame(desenhar);
+</script>
+</body>
+</html>
