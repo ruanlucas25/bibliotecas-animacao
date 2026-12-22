@@ -51,3 +51,15 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 - Coração/confete: canvas-confetti + GSAP.
 - 3D: Three.js ou Babylon.js.
 - Joguinho: Phaser + Tiled + Howler.
+
+## Mais 10 (28-37)
+28. **Fabric.js** — canvas com objetos editáveis.
+29. **Konva** — canvas 2D interativo.
+30. **EaselJS** — 2D clássico HTML5.
+31. **Pts.js** — creative coding leve.
+32. **Zdog** — pseudo-3D.
+33. **Vanta.js** — fundos animados prontos.
+34. **Lenis** — rolagem suave.
+35. **Motion** — animação com física/mola.
+36. **AutoAnimate** — animação automática de listas.
+37. **Animate.css** — classes prontas de animação.
