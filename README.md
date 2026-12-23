@@ -127,3 +127,15 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 83. **requestAnimationFrame** — loop liso 60fps.
 84. **OffscreenCanvas** — desenhar sem travar.
 85. **CSS pixelated + escala inteira** — nitidez máxima.
+
+## Do casal de estrelas (Python/Pygame, 86-95)
+86. **Pygame partículas** — pontinhos viram contorno.
+87. **Amostrar imagem** — pegar pontos do desenho (contorno) como alvo.
+88. **Cada ponto tem destino** — voa da estrela até o lugar certo.
+89. **Easing no voo** — chega suave, sem pular.
+90. **Tela dividida** — código de um lado, arte do outro.
+91. **Texto fade-in** — frase aparece no fim.
+92. **Fundo preto + brilho** — contorno luminoso.
+93. **Turtle Graphics** — desenho por comandos (Python).
+94. **Matemática do coração** — fórmula desenha coração.
+95. **Gravar tela** — postar o processo.
