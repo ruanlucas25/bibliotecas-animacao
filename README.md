@@ -139,3 +139,20 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 93. **Turtle Graphics** — desenho por comandos (Python).
 94. **Matemática do coração** — fórmula desenha coração.
 95. **Gravar tela** — postar o processo.
+
+## Do gatinho de partículas (HTML/JS, 96-110)
+96. **Amostrar foto em pontos coloridos** — cada ponto guarda cor e lugar.
+97. **Delay por ponto** — entra em onda, não tudo junto.
+98. **Easing cúbico** — 1-(1-p)^3, chegada suave.
+99. **Mouse/toque afasta ponto** — interativo, volta sozinho.
+100. **BaseX/baseY** — lugar certo de cada ponto.
+101. **Live Server (localhost:5500)** — testar no navegador.
+102. **VS Code** — editor.
+103. **WebGL** — milhares de pontos sem travar.
+104. **Sparkles ao redor** — brilhinhos flutuando.
+105. **Python: pygame + amostrar imagem** — mesmo efeito.
+106. **Python: moderngl pontos** — rápido na GPU.
+107. **Java: Processing pontos** — mesmo efeito.
+108. **Java: JavaFX Canvas** — pontos coloridos.
+109. **HTML: Canvas 2D pontos** — simples, celular.
+110. **HTML: WebGL pontos** — o mais liso.
