@@ -260,3 +260,18 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 198. **HTML: Canvas olhos** — celular.
 199. **Amostrar foto** — pontos com cor da foto.
 200. **Paleta curta da pele** — tons que combinam.
+
+## Do piquenique pixel (201-213)
+201. **Cena pixel pastel** — cores suaves, fofa.
+202. **Pétalas caindo** — sakura devagar.
+203. **Bolhas flutuando** — transparentes.
+204. **Toalha xadrez** — padrão repetido.
+205. **Cenário parado, detalhe mexe** — só pétala/bolha.
+206. **Loop curto calmo** — repete sem corte.
+207. **Árvore de cerejeira** — copa rosa.
+208. **Bolinhos pixel** — detalhe pequeno nítido.
+209. **Python: pygame cena** — mesmo efeito.
+210. **Java: Processing cena** — mesmo efeito.
+211. **HTML: Canvas cena** — celular.
+212. **Camadas** — fundo, meio, frente.
+213. **Paleta pastel** — rosa/verde claro.
