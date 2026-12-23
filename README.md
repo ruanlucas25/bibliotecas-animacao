@@ -170,3 +170,18 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 120. **HTML: Canvas letras** — o do celular.
 121. **HTML: grade de letras fixa** — monoespaçada, alinhada.
 122. **Cor por parte** — verde caule, vermelho rosa.
+
+## Da carta ASCII (frases e qualidade, 123-135)
+123. **Frase grande em bloco** — LOVE YOU / EU TE AMO legível.
+124. **Envelope que abre** — aba gira, coração sai.
+125. **Corações flutuando** — sobem e somem.
+126. **Coração de coraçõezinhos** — contorno feito de ♥.
+127. **Ease-back** — chega com leve balanço.
+128. **Pulso de luz** — brilha no ritmo.
+129. **60 fps** — liso no terminal/celular.
+130. **Contador na tela** — letras, corações, tempo.
+131. **Qualidade: grade densa** — mais letras, mais nítido.
+132. **Qualidade: contraste** — rosa forte no preto.
+133. **Frase em português** — traduzir sempre.
+134. **Python: pygame frase** — mesmo efeito.
+135. **Java/HTML: frase em bloco** — mesmo efeito.
