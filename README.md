@@ -63,3 +63,25 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 35. **Motion** — animação com física/mola.
 36. **AutoAnimate** — animação automática de listas.
 37. **Animate.css** — classes prontas de animação.
+
+## Pixel, código limpo e erros (38-52)
+38. **Aseprite/Piskel** — sprite pixel, paleta limitada.
+39. **Lospec** — paletas de cor pixel art.
+40. **ESLint** — acha erro no JavaScript.
+41. **Prettier** — formata o código.
+42. **TypeScript** — JavaScript com tipos, menos erro.
+43. **Vite** — servidor rápido pra testar.
+44. **Pyright/mypy** — erro de tipo no Python.
+45. **Ruff** — lint rápido Python.
+46. **Black** — formata Python.
+47. **pygame** — jogo 2D em Python.
+48. **Pillow** — imagem em Python.
+49. **Checkstyle/SpotBugs** — erro em Java.
+50. **JavaFX** — janela/animação em Java.
+51. **Processing** — desenho criativo (Java/JS).
+52. **GitHub Actions** — testar/publicar automático.
+
+## Regras de nitidez pixel
+- Paleta curta (8-16 cores), contorno escuro, sem borrar (pixelated).
+- Desenhar em grade baixa e ampliar por número inteiro (2x,3x,4x).
+- 3D fica pro futuro (precisa computador melhor); foco agora é pixel.
