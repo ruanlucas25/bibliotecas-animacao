@@ -85,3 +85,11 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 - Paleta curta (8-16 cores), contorno escuro, sem borrar (pixelated).
 - Desenhar em grade baixa e ampliar por número inteiro (2x,3x,4x).
 - 3D fica pro futuro (precisa computador melhor); foco agora é pixel.
+
+## Do buquê de faíscas (Python + GLSL, 16-bit)
+53. **GLSL shaders** — desenho por matemática na GPU (SDF: distância até a forma).
+54. **moderngl** — OpenGL moderno em Python.
+55. **numpy** — contas rápidas com muitos pontos/partículas.
+56. **Partículas que convergem** — pontos voam e formam a figura, depois dissolvem.
+57. **Loop perfeito** — começo e fim iguais, repete sem corte.
+58. **Código rolando embaixo** — assinatura visual dos programadores.
