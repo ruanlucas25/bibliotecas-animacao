@@ -185,3 +185,18 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 133. **Frase em português** — traduzir sempre.
 134. **Python: pygame frase** — mesmo efeito.
 135. **Java/HTML: frase em bloco** — mesmo efeito.
+
+## Da flor de gelo (Python/shader, 136-148)
+136. **Flor procedural** — pétala por matemática, sem imagem.
+137. **Cristal que abre** — semente vira flor.
+138. **Aurora boreal** — céu verde ondulando.
+139. **Reflexo no lago** — espelho embaixo.
+140. **Gelo rachado** — linhas como teia.
+141. **Zoom out revela centenas** — câmera afasta.
+142. **Dissolver em neve** — vira floco e volta (loop).
+143. **Luz quente no centro** — coração brilhando.
+144. **Translúcido** — pétala de vidro/gelo.
+145. **Python: moderngl/GLSL** — o efeito.
+146. **Java: Processing flor** — mesmo efeito.
+147. **HTML: WebGL flor** — celular.
+148. **HTML: Canvas flor** — leve.

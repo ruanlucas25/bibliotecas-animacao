@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modelo frase envelope — Ruan</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas{display:block;width:100vw;height:100dvh}
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<script>
+// ===== MODELO DO RUAN — mude só aqui =====
+const CONFIG = {
+  frase: "LOVE YOU",     // troque a frase aqui
+  duracao: 12,           // segundos do ciclo inteiro
+  fundo: "#000000",
+  rosa: "#ff4d8d",
+  rosaClaro: "#ffb3d1",
+  branco: "#ffffff"
+};
+// Tela cheia no POCO, sem @ (pra postar), sem crédito de terceiros, leve.
+
+const canvas = document.getElementById("tela");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0;
+function ajustarTela() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  W = Math.floor(innerWidth * dpr);
+  H = Math.floor(innerHeight * dpr);
+  canvas.width = W; canvas.height = H;
+}
+addEventListener("resize", ajustarTela);
+ajustarTela();
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const suave = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+const trecho = (t, ini, fim) => suave((t - ini) / (fim - ini));
+
+// Letras fixas (não sorteia a cada quadro = não treme nem trava)
+const LETRAS = "LOVEYOU♥<3*+";
+function letraFixa(i, j) {
+  return LETRAS[Math.abs((i * 31 + j * 17) % LETRAS.length)];
+}
+
+// Preenche uma forma com letras densas e nítidas
+function letrasNaForma(x, y, w, h, cor, alfa, caminho) {
+  ctx.save();
+  ctx.globalAlpha = alfa;
+  caminho();
+  ctx.clip();
+  const passo = Math.max(11, W / 40);
+  ctx.font = `bold ${passo}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = cor;
+  let j = 0;
+  for (let yy = y + passo / 2; yy < y + h; yy += passo, j++) {
+    let i = 0;
+    for (let xx = x + passo / 2; xx < x + w; xx += passo, i++) {
+      ctx.fillText(letraFixa(i, j), xx, yy);
+    }
+  }
+  ctx.restore();
+}
+
+function coracao(x, y, s, cor, alfa) {
+  ctx.save();
+  ctx.globalAlpha = alfa;
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.9);
+  ctx.bezierCurveTo(x - s * 1.4, y, x - s * 0.7, y - s * 1.1, x, y - s * 0.35);
+  ctx.bezierCurveTo(x + s * 0.7, y - s * 1.1, x + s * 1.4, y, x, y + s * 0.9);
+  ctx.fill();
+  ctx.restore();
+}
+
+function desenhar(t) {
+  ctx.fillStyle = CONFIG.fundo;
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W / 2;
+  const envW = Math.min(W * 0.82, 620);
+  const envH = envW * 0.58;
+  const envX = cx - envW / 2;
+  const envY = H * 0.62 - envH / 2;
+
+  const aparece = trecho(t, 0, 1.6);          // envelope se forma
+  const abre = trecho(t, 2.2, 4.2);           // aba abre devagar
+  const fraseP = trecho(t, 5.2, 8.6);         // frase aparece letra a letra
+  const some = 1 - trecho(t, 11.2, 12);       // apaga só no final
+
+  // Envelope (corpo em letras)
+  letrasNaForma(envX, envY, envW, envH, "#c2255c", aparece * some, () => {
+    ctx.beginPath(); ctx.rect(envX, envY, envW, envH);
+  });
+  // Dobras laterais claras
+  letrasNaForma(envX, envY, envW, envH, CONFIG.rosa, aparece * some * 0.9, () => {
+    ctx.beginPath();
+    ctx.moveTo(envX, envY); ctx.lineTo(cx, envY + envH * 0.55); ctx.lineTo(envX, envY + envH);
+    ctx.moveTo(envX + envW, envY); ctx.lineTo(cx, envY + envH * 0.55); ctx.lineTo(envX + envW, envY + envH);
+  });
+  // Aba: fechada aponta pra baixo; abrindo, sobe e achata
+  const pontaY = envY + envH * 0.55 * (1 - abre) - envH * 0.42 * abre;
+  letrasNaForma(envX, Math.min(envY, pontaY), envW, Math.abs(pontaY - envY) + 4,
+    CONFIG.rosaClaro, aparece * some, () => {
+      ctx.beginPath();
+      ctx.moveTo(envX, envY); ctx.lineTo(envX + envW, envY); ctx.lineTo(cx, pontaY);
+      ctx.closePath();
+    });
+
+  // Contorno nítido do envelope e da aba
+  ctx.save();
+  ctx.globalAlpha = aparece * some * 0.9;
+  ctx.strokeStyle = CONFIG.rosaClaro;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(envX, envY, envW, envH);
+  ctx.beginPath();
+  ctx.moveTo(envX, envY); ctx.lineTo(cx, pontaY); ctx.lineTo(envX + envW, envY);
+  ctx.moveTo(envX, envY + envH); ctx.lineTo(cx, envY + envH * 0.45);
+  ctx.lineTo(envX + envW, envY + envH);
+  ctx.stroke();
+  ctx.restore();
+
+  // Corações saindo do envelope, subindo devagar
+  for (let k = 0; k < 14; k++) {
+    const ini = 3.4 + k * 0.35;
+    const p = trecho(t, ini, ini + 4.5);
+    if (p <= 0 || p >= 1) continue;
+    const x = cx + Math.sin(k * 2.4) * envW * 0.32 + Math.sin(t * 1.6 + k) * 8;
+    const y = envY - p * H * 0.34;
+    const s = 10 + (k % 4) * 5;
+    coracao(x, y, s, k % 3 ? CONFIG.rosa : CONFIG.rosaClaro, Math.sin(p * Math.PI) * some);
+  }
+
+  // Frase grande, letra a letra, nítida com brilho leve
+  const frase = CONFIG.frase;
+  const fonte = Math.min(W / (frase.length * 0.72), 92);
+  ctx.save();
+  ctx.font = `900 ${fonte}px Arial, Helvetica, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const larguraTotal = ctx.measureText(frase).width;
+  let x = cx - larguraTotal / 2;
+  [...frase].forEach((ch, i) => {
+    const w = ctx.measureText(ch).width;
+    const p = trecho(fraseP, i / frase.length, (i + 1) / frase.length);
+    if (p > 0) {
+      ctx.globalAlpha = p * some;
+      ctx.shadowColor = CONFIG.rosa;
+      ctx.shadowBlur = 18 * p;
+      ctx.fillStyle = CONFIG.branco;
+      const sobe = (1 - p) * 26;
+      ctx.fillText(ch, x + w / 2, H * 0.20 + sobe);
+    }
+    x += w;
+  });
+  ctx.restore();
+
+  // Coração de coraçõezinhos pulsando embaixo da frase
+  const pulso = 1 + Math.sin(t * 4.2) * 0.08;
+  const hc = trecho(t, 7.6, 9.2) * some;
+  if (hc > 0) {
+    const R = Math.min(W, H) * 0.085 * pulso;
+    for (let k = 0; k < 22; k++) {
+      const a = (k / 22) * Math.PI * 2;
+      // curva paramétrica do coração
+      const hx = 16 * Math.pow(Math.sin(a), 3);
+      const hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+      coracao(cx + hx * R / 16, H * 0.35 - hy * R / 16, 7, CONFIG.rosa, hc);
+    }
+  }
+}
+
+const inicio = performance.now();
+const tFixo = new URLSearchParams(location.search).get("t");
+function quadro(agora) {
+  const t = tFixo !== null ? parseFloat(tFixo)
+    : ((agora - inicio) / 1000) % CONFIG.duracao;
+  desenhar(t);
+  if (tFixo === null) requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
