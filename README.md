@@ -107,3 +107,23 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 68. **Noise (Perlin)** — movimento orgânico.
 69. **Paleta Lospec pronta** — cor que combina.
 70. **Exportar vídeo leve** — pra postar sem travar.
+
+## Inspirado no buquê — Python, Java e HTML (71-85)
+### Python
+71. **moderngl + GLSL** — shader igual ao vídeo.
+72. **numpy partículas** — milhares de pontos rápidos.
+73. **pygame pixel** — janela pixel nítida.
+74. **Pillow + imageio** — gerar GIF/vídeo.
+75. **manim** — animação matemática.
+### Java
+76. **Processing (Java)** — desenho criativo.
+77. **JavaFX Canvas** — animação 2D.
+78. **LWJGL** — OpenGL/GLSL em Java.
+79. **libGDX** — jogo 2D pixel.
+80. **BufferedImage pixel** — desenhar ponto a ponto.
+### HTML/JS
+81. **WebGL + GLSL** — shader no navegador/celular.
+82. **Canvas partículas** — faíscas formando figura.
+83. **requestAnimationFrame** — loop liso 60fps.
+84. **OffscreenCanvas** — desenhar sem travar.
+85. **CSS pixelated + escala inteira** — nitidez máxima.
