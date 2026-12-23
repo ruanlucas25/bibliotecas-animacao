@@ -275,3 +275,18 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 211. **HTML: Canvas cena** — celular.
 212. **Camadas** — fundo, meio, frente.
 213. **Paleta pastel** — rosa/verde claro.
+
+## Do Natal 8-bit (214-226)
+214. **8-bit** — pixel grosso, poucas cores.
+215. **Céu roxo estrelado** — noite profunda.
+216. **Lua crescente** — fininha.
+217. **Estrela cadente** — risca o céu.
+218. **Neve na varanda** — branco por cima.
+219. **Luzinhas de Natal** — piscando coloridas.
+220. **Casal sob cobertor** — cena aconchegante.
+221. **Apontar pro céu** — braço levanta.
+222. **Texto no fim** — nome grande aparece.
+223. **Python: pygame natal** — mesmo efeito.
+224. **Java: Processing natal** — mesmo efeito.
+225. **HTML: Canvas natal** — celular.
+226. **Paleta 8-bit** — roxo, vermelho, amarelo.
