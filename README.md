@@ -200,3 +200,18 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 146. **Java: Processing flor** — mesmo efeito.
 147. **HTML: WebGL flor** — celular.
 148. **HTML: Canvas flor** — leve.
+
+## Do buquê de girassol (Python/Pillow, 149-161)
+149. **Pillow (PIL)** — desenhar quadro a quadro em Python.
+150. **ImageFilter blur** — brilho suave.
+151. **Partículas de palavras em camadas** — profundidade.
+152. **Pólen flutuando** — pontinhos dourados no ar.
+153. **Borboleta batendo asa** — asa abre/fecha, voa em círculo.
+154. **Mãos que abrem** — partículas viram mãos, depois buquê.
+155. **24 fps, 8s** — ritmo de cinema.
+156. **Renderizar MP4** — gerar vídeo do código.
+157. **Sem 3D, só matemática** — forma por fórmula.
+158. **Python: pygame girassol** — mesmo efeito.
+159. **Java: Processing girassol** — mesmo efeito.
+160. **HTML: Canvas girassol** — celular.
+161. **HTML: WebGL girassol** — liso.
