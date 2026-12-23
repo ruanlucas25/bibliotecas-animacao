@@ -246,3 +246,17 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 186. **Pixel Python** — pygame grade pixel.
 187. **Pixel Java** — Processing grade pixel.
 188. **Pixel HTML** — canvas pixelated.
+
+## Dos olhos pixel (Python, 189-200)
+189. **Foto vira pixel** — reduzir e posterizar (poucas cores).
+190. **Olhos piscando** — pálpebra fecha devagar.
+191. **Olhar se mexendo** — pupila olha pros lados.
+192. **Contraste alto** — marrom/bege forte.
+193. **Tela cheia** — olhos ocupam tudo.
+194. **VS Code tema escuro** — código colorido.
+195. **Python: Pillow posterizar** — foto em pixel.
+196. **Python: pygame olhos** — piscar/olhar.
+197. **Java: Processing olhos** — mesmo efeito.
+198. **HTML: Canvas olhos** — celular.
+199. **Amostrar foto** — pontos com cor da foto.
+200. **Paleta curta da pele** — tons que combinam.
