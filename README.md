@@ -93,3 +93,17 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 56. **Partículas que convergem** — pontos voam e formam a figura, depois dissolvem.
 57. **Loop perfeito** — começo e fim iguais, repete sem corte.
 58. **Código rolando embaixo** — assinatura visual dos programadores.
+
+## Pronto pra usar quando pedir (59-70)
+59. **Easing** — movimento natural (acelera/freia).
+60. **Tween** — interpolar posição/cor/tamanho.
+61. **Sprite sheet** — quadros numa imagem só.
+62. **Parallax** — fundo em camadas.
+63. **Glow/bloom** — brilho neon.
+64. **Trail** — rastro atrás do movimento.
+65. **Confetti/pétalas** — cair bonito.
+66. **Typewriter** — letra aparecendo.
+67. **Morph** — uma forma vira outra.
+68. **Noise (Perlin)** — movimento orgânico.
+69. **Paleta Lospec pronta** — cor que combina.
+70. **Exportar vídeo leve** — pra postar sem travar.
