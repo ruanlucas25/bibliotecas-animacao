@@ -230,3 +230,19 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 172. **HTML: Canvas sol/lua** — celular.
 173. **Gradiente do céu** — cor muda com o tempo.
 174. **Estrelas surgem** — conforme escurece.
+
+## Sol/lua pixel — o que faltava (175-188)
+175. **Pixel nítido** — grade baixa, amplia sem borrar.
+176. **Papel dobrado do buquê** — cone com dobras.
+177. **Folha coração** — folha em forma de coração.
+178. **Trombeta da flor** — pétala enrolada abrindo.
+179. **Torção da pétala** — gira ao abrir.
+180. **17 flores** — quantidade do buquê.
+181. **Céu muda de cor** — laranja pra azul, suave.
+182. **420 estrelas** — céu cheio.
+183. **Câmera encosta** — zoom lento no buquê.
+184. **Letras como ponto** — figura feita de letras.
+185. **Sem imagem, sem 3D** — só código.
+186. **Pixel Python** — pygame grade pixel.
+187. **Pixel Java** — Processing grade pixel.
+188. **Pixel HTML** — canvas pixelated.
