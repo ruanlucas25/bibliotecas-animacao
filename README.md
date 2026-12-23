@@ -156,3 +156,17 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 108. **Java: JavaFX Canvas** — pontos coloridos.
 109. **HTML: Canvas 2D pontos** — simples, celular.
 110. **HTML: WebGL pontos** — o mais liso.
+
+## Da rosa ASCII (Python terminal, 111-122)
+111. **ASCII denso** — letras formam a figura, nítido.
+112. **Matemática da rosa** — fórmula polar desenha pétala.
+113. **numpy vetorizado** — milhares de letras de uma vez.
+114. **Crescer por fases** — caule, folha, botão, abre.
+115. **Terminal falso** — timer, fps, letras, código rolando.
+116. **Estrelas piscando** — fundo vivo.
+117. **30 fps** — ritmo do terminal.
+118. **Python: pygame letras** — mesmo efeito.
+119. **Java: Processing letras** — mesmo efeito.
+120. **HTML: Canvas letras** — o do celular.
+121. **HTML: grade de letras fixa** — monoespaçada, alinhada.
+122. **Cor por parte** — verde caule, vermelho rosa.
