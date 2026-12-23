@@ -215,3 +215,18 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 159. **Java: Processing girassol** — mesmo efeito.
 160. **HTML: Canvas girassol** — celular.
 161. **HTML: WebGL girassol** — liso.
+
+## Do sol e lua (flor da noite, 162-174)
+162. **Sol se pondo** — desce devagar, céu laranja vira azul.
+163. **Lua subindo** — cheia, com estrelas aparecendo.
+164. **Flor abre quando escurece** — botão verde vira flor branca.
+165. **400 mil pontos em letras** — denso, nítido.
+166. **Laço rosa** — amarra o buquê.
+167. **Zoom devagar** — câmera chega perto.
+168. **Código rolando embaixo** — assinatura.
+169. **Loop dia-noite** — repete sem corte.
+170. **Python: pygame sol/lua** — mesmo efeito.
+171. **Java: Processing sol/lua** — mesmo efeito.
+172. **HTML: Canvas sol/lua** — celular.
+173. **Gradiente do céu** — cor muda com o tempo.
+174. **Estrelas surgem** — conforme escurece.

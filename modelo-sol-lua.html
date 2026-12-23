@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sol e Lua</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;image-rendering:pixelated}</style>
+<canvas id=c></canvas><script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');let W,H;
+function rs(){W=cv.width=innerWidth*2;H=cv.height=innerHeight*2}addEventListener('resize',rs);rs();
+const stars=Array.from({length:220},()=>({x:Math.random(),y:Math.random()*.7,r:Math.random()*2+1,p:Math.random()*6}));
+function lerp(a,b,t){return a+(b-a)*t}function mix(c1,c2,t){return`rgb(${c1.map((v,i)=>Math.round(lerp(v,c2[i],t))).join(',')})`}
+function frame(now){const t=(now/1000)%16,ph=t/16; // 0 dia -> .5 noite -> 1 dia
+const night=ph<.5?ph*2:(1-ph)*2; // 0..1..0
+const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,mix([255,140,60],[10,15,60],night));g.addColorStop(1,mix([255,200,120],[20,30,80],night));x.fillStyle=g;x.fillRect(0,0,W,H);
+stars.forEach(s=>{x.globalAlpha=night*(.5+.5*Math.sin(now/400+s.p));x.fillStyle='#fff';x.beginPath();x.arc(s.x*W,s.y*H,s.r*2,0,7);x.fill()});x.globalAlpha=1;
+// sol desce, lua sobe
+const sunY=lerp(H*.28,H*.75,night),moonY=lerp(H*.85,H*.22,night);
+x.fillStyle='#ff8c1a';x.shadowColor='#ff8c1a';x.shadowBlur=80;x.beginPath();x.arc(W*.5,sunY,W*.16,0,7);x.fill();
+x.fillStyle='#f5f3ce';x.shadowColor='#fff';x.shadowBlur=60;x.beginPath();x.arc(W*.78,moonY,W*.09,0,7);x.fill();x.shadowBlur=0;
+// buquê: papel + flores que abrem com a noite
+x.fillStyle='#f7c8d8';x.beginPath();x.moveTo(W*.28,H*.62);x.lineTo(W*.72,H*.62);x.lineTo(W*.55,H*.95);x.lineTo(W*.45,H*.95);x.closePath();x.fill();
+x.fillStyle='#ff5f9e';x.beginPath();x.arc(W*.5,H*.78,W*.045,0,7);x.fill(); // laço
+const flowers=[[.38,.55],[.5,.48],[.62,.55],[.44,.6],[.56,.6]];
+flowers.forEach(([fx,fy],i)=>{const open=night;const r=W*.02+open*W*.07;
+for(let p=0;p<5;p++){const a=p/5*Math.PI*2+now/3000;x.fillStyle=open>.3?'#ffffff':'#3a9d4e';x.beginPath();x.ellipse(fx*W+Math.cos(a)*r*.6,fy*H+Math.sin(a)*r*.6,r*.55,r*.3,a,0,7);x.fill()}
+x.fillStyle='#ffd23f';x.beginPath();x.arc(fx*W,fy*H,r*.28,0,7);x.fill()});
+requestAnimationFrame(frame)}requestAnimationFrame(frame);
+</script>
