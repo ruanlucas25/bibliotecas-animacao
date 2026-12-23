@@ -290,3 +290,88 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 224. **Java: Processing natal** — mesmo efeito.
 225. **HTML: Canvas natal** — celular.
 226. **Paleta 8-bit** — roxo, vermelho, amarelo.
+
+## Editores de pixel art (227-240)
+227. **LibreSprite** — fork gratuito do Aseprite, animação frame a frame.
+228. **Pixelorama** — editor pixel art open source feito em Godot.
+229. **Pixilart** — editor pixel online com comunidade.
+230. **GrafX2** — editor pixel retrô com paleta indexada.
+231. **Pyxel Edit** — tiles e animação de sprites.
+232. **Pro Motion NG** — sprite e pixel art profissional.
+233. **GraphicsGale** — animação quadro a quadro clássica.
+234. **SpriteStack** — pixel 2D empilhado vira modelo 3D.
+235. **MagicaVoxel** — voxel fofo, pixel em 3D.
+236. **Blockbench** — modelo pixel e low poly.
+237. **Tilesetter** — autotile automático pra mapas.
+238. **TexturePacker** — monta atlas de sprites.
+239. **ShoeBox** — recorta sprite sheet em imagens.
+240. **Spritemate** — editor de sprites do Commodore 64.
+
+## Motores e frameworks pixel (241-260)
+241. **Godot** — motor 2D com pixel perfeito.
+242. **Unity 2D Pixel Perfect** — câmera pixel no Unity.
+243. **GameMaker** — editor de sprite integrado ao motor.
+244. **Construct 3** — jogo 2D no navegador, sem código.
+245. **GDevelop** — motor visual open source.
+246. **RPG Maker MZ** — RPG pixel pronto pra montar.
+247. **GB Studio** — jogo de Game Boy sem programar.
+248. **PICO-8** — console fantasia pixel com Lua.
+249. **TIC-80** — console fantasia gratuito, várias linguagens.
+250. **LÖVE (Love2D)** — framework 2D em Lua.
+251. **Defold** — motor 2D leve e gratuito.
+252. **MonoGame** — framework C# multiplataforma.
+253. **raylib** — biblioteca simples em C pra jogos.
+254. **SDL2** — biblioteca multimídia multiplataforma.
+255. **SFML** — multimídia em C++ fácil de usar.
+256. **HaxeFlixel** — framework 2D em Haxe.
+257. **KAPLAY** — biblioteca JS de jogo pixel no navegador.
+258. **Excalibur.js** — motor 2D em TypeScript.
+259. **melonJS** — motor HTML5 com tilemap.
+260. **CraftyJS** — framework 2D leve em JavaScript.
+
+## Animação 2D quadro a quadro (261-277)
+261. **Krita** — animação quadro a quadro gratuita.
+262. **OpenToonz** — animação 2D profissional open source.
+263. **Pencil2D** — animação desenhada à mão, simples.
+264. **Wick Editor** — animação no navegador.
+265. **Synfig Studio** — animação vetorial open source.
+266. **Blender Grease Pencil** — desenho 2D dentro do 3D.
+267. **Clip Studio Paint** — animação e quadrinhos.
+268. **Flipaclip** — animação quadro a quadro no celular.
+269. **RoughAnimator** — rascunho de animação no tablet.
+270. **Callipeg** — animação desenhada no iPad.
+271. **TVPaint** — animação tradicional digital.
+272. **Moho** — animação 2D com ossos (rigging).
+273. **Toon Boom Harmony** — animação profissional de TV.
+274. **Adobe Animate** — animação vetorial e web.
+275. **Cavalry** — motion design procedural.
+276. **Jitter** — motion design no navegador.
+277. **Rive** — animação interativa pra apps e web.
+
+## Código criativo e shaders (278-294)
+278. **Shadertoy** — shaders pixel no navegador.
+279. **glslCanvas** — shader GLSL em página web.
+280. **Hydra** — live coding visual, vídeo sintetizado.
+281. **TouchDesigner** — visual generativo em tempo real.
+282. **vvvv** — programação visual pra mídia interativa.
+283. **cables.gl** — visual generativo no navegador.
+284. **NodeBox** — arte generativa por nós.
+285. **openFrameworks** — código criativo em C++.
+286. **Cinder** — código criativo profissional em C++.
+287. **Nannou** — código criativo em Rust.
+288. **Bevy** — motor de jogo em Rust.
+289. **macroquad** — jogo 2D simples em Rust.
+290. **ggez** — framework 2D em Rust.
+291. **Ebitengine** — motor 2D em Go.
+292. **Arcade** — biblioteca de jogo 2D em Python.
+293. **pyglet** — janela e gráficos em Python.
+294. **Kivy** — interface e jogo em Python.
+
+## História e som retrô (295-301)
+295. **Ren'Py** — visual novel com arte pixel.
+296. **Twine** — história interativa no navegador.
+297. **Ink** — roteiro interativo da inkle.
+298. **Yarn Spinner** — diálogo de jogo fácil de escrever.
+299. **Audacity** — edita som e efeito 8-bit.
+300. **Bfxr** — gera efeito sonoro retrô.
+301. **FamiTracker** — música chiptune estilo NES.
