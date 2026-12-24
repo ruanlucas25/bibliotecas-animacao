@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modelo Comida Pixel — cupcake, bolo, frutas, cesta, suco e sanduíche</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:#2a1530; overflow:hidden; }
+  body {
+    min-height:100dvh; display:grid; place-items:center;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    image-rendering: pixelated;      /* pixel nítido ao ampliar */
+    image-rendering: crisp-edges;
+    display:block; background:#aee3ff;
+  }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  button {
+    position:fixed; right:12px; bottom:calc(12px + env(safe-area-inset-bottom));
+    border:0; border-radius:999px; padding:10px 16px; font-size:15px;
+    background:rgba(30,10,40,.78); color:#fff; cursor:pointer;
+  }
+  button:focus-visible { outline:3px solid #ffd166; outline-offset:2px; }
+</style>
+</head>
+<body>
+<canvas id="cena" role="img" aria-label="Comidas pixel num piquenique: cupcake com granulado, bolo, frutas, cesta, suco e sanduíche, com vapor e brilho leves"></canvas>
+<p class="sr-only">Modelo testável de comida pixel: textura e sombreamento com dithering, sprites em cache, vapor, bolhas e brilho animados sem lag.</p>
+<button id="pausa" type="button" aria-pressed="false">Pausar</button>
+
+<script>
+"use strict";
+/* ============================================================
+   MODELO COMIDA PIXEL (biblioteca do Ruan — arte original)
+   Cupcake com granulado, bolo, frutas, cesta, suco, sanduíche.
+   Técnicas testáveis:
+   - sombreamento em 3 tons (luz / meio / sombra) + dithering
+     xadrez nas transições (textura sem borrar)
+   - granulado/cristais com RNG com semente (estável, não pisca)
+   - fundo e sprites pré-renderizados 1x (cache); por frame só
+     drawImage + vapor/bolhas/brilho (pool fixo, sem alocação)
+   - escala inteira + image-rendering:pixelated, DPR controlado
+   - delta time com teto, ~30fps, pausa em aba oculta/fora da
+     tela, prefers-reduced-motion
+   ============================================================ */
+const CONFIG = { larguraLogica:192, dprMaximo:2, fpsMaximo:30, vaporMax:26 };
+const reduzMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const canvas = document.getElementById("cena");
+const ctx = canvas.getContext("2d", { alpha:false });
+ctx.imageSmoothingEnabled = false;
+
+let W = CONFIG.larguraLogica, H = 340, escala = 1;
+let fundo = null;
+const sprites = {};
+
+/* ---------- utilidades pixel ---------- */
+function novoCanvas(w,h){ const c=document.createElement("canvas"); c.width=w; c.height=h;
+  const g=c.getContext("2d"); g.imageSmoothingEnabled=false; return [c,g]; }
+const R=(g,x,y,w,h,cor)=>{ g.fillStyle=cor; g.fillRect(x|0,y|0,Math.max(1,w|0),Math.max(1,h|0)); };
+/* RNG com semente: granulado e textura iguais em todo carregamento */
+function rng(semente){ let a=semente>>>0; return ()=>{ a|=0; a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t;
+  return ((t^t>>>14)>>>0)/4294967296; }; }
+/* dithering xadrez: mistura 2 tons sem gradiente borrado */
+function dither(g,x,y,w,h,corA,corB,passo=2){
+  for(let j=0;j<h;j+=1) for(let i=0;i<w;i+=1)
+    if(((i+j)%passo)===0) R(g,x+i,y+j,1,1,corB); else if(corA) R(g,x+i,y+j,1,1,corA);
+}
+/* forma arredondada por linhas (blob pixel): largura varia com a altura */
+function blob(g,cx,topo,largura,altura,cor){
+  for(let j=0;j<altura;j++){
+    const p=j/(altura-1), meia=(largura/2)*Math.sin(Math.PI*(0.12+0.80*p));
+    R(g,Math.round(cx-meia),topo+j,Math.round(meia*2),1,cor);
+  }
+}
+/* granulado: risquinhos 3x1 / 1x3 coloridos dentro de uma área */
+function granulado(g,area,n,semente){
+  const cores=["#ff4d7e","#2ec4b6","#ffd60a","#7cc7ff","#ffffff","#ff8c42"];
+  const r=rng(semente);
+  for(let i=0;i<n;i++){
+    const x=area.x+r()*area.w, y=area.y+r()*area.h, cor=cores[(r()*cores.length)|0];
+    if(r()<0.5) R(g,x,y,3,1,cor); else R(g,x,y,1,3,cor);
+  }
+}
+/* cereja com brilho (luz no canto superior esquerdo) */
+function cereja(g,x,y){
+  blob(g,x+5,y,11,10,"#c9184a"); blob(g,x+4,y+1,8,8,"#ef476f");
+  R(g,x+2,y+2,3,2,"#ffffff"); R(g,x+7,y+7,3,2,"#8f0f36");
+  R(g,x+5,y-3,2,4,"#5a3a1e"); R(g,x+6,y-4,4,2,"#58b368");
+}
+
+/* ---------- sprites de comida (cache, desenhados 1x) ---------- */
+function cupcake(){
+  const [c,g]=novoCanvas(46,50);
+  // forminha pregueada: trapézio com listras luz/sombra
+  for(let j=0;j<20;j++){
+    const recuo=Math.round(j*0.22), x0=6+recuo, larg=34-recuo*2;
+    for(let i=0;i<larg;i++){
+      const prega=(i%6)<3;
+      R(g,x0+i,29+j,1,1, prega ? (j>14?"#e8879b":"#ffb3c6") : (j>14?"#c95d7c":"#ff8fab"));
+    }
+  }
+  R(g,5,27,36,4,"#c95d7c"); R(g,5,27,36,2,"#ffd6e0");        // borda da forminha
+  // cobertura em 3 camadas (blob), luz à esquerda, sombra à direita
+  blob(g,23,15,40,15,"#ff8fab"); blob(g,20,15,30,13,"#ffb3c6"); blob(g,17,16,16,9,"#ffd6e0");
+  blob(g,23,7,30,12,"#ff8fab");  blob(g,20,7,22,10,"#ffb3c6"); blob(g,17,8,12,7,"#ffd6e0");
+  blob(g,23,0,18,10,"#ffb3c6");  blob(g,20,1,12,7,"#ffd6e0");
+  dither(g,32,18,9,9,null,"#e56b8c");                          // sombra texturizada
+  granulado(g,{x:8,y:3,w:30,h:22},26,1234);                    // granulado colorido
+  cereja(g,32,0);
+  return c;
+}
+function bolo(){
+  const [c,g]=novoCanvas(68,56);
+  // prato
+  blob(g,34,47,64,8,"#d9e6f2"); blob(g,34,47,54,6,"#ffffff"); R(g,26,53,16,3,"#b9cbdd");
+  // camadas: chocolate / creme / chocolate, lado direito em sombra
+  R(g,10,34,48,14,"#7a4a2b"); R(g,44,34,14,14,"#5d3720");
+  R(g,10,29,48,6,"#fff1d6");  R(g,44,29,14,6,"#e8d3ae");
+  R(g,10,18,48,12,"#8a5a33"); R(g,44,18,14,12,"#6b4226");
+  dither(g,10,42,48,6,null,"#5d3720");                         // textura da massa
+  dither(g,12,20,30,8,null,"#a06a3d");
+  // cobertura escorrendo (drips de tamanhos variados)
+  R(g,8,12,52,8,"#ff8fab"); R(g,8,12,52,3,"#ffb3c6");
+  const r=rng(77);
+  for(let x=9;x<58;x+=5){ const d=3+((r()*7)|0); R(g,x,19,4,d,"#ff8fab"); R(g,x,19+d,4,2,"#e56b8c"); }
+  blob(g,34,4,50,10,"#ffb3c6"); blob(g,28,4,34,8,"#ffd6e0");   // topo fofo
+  granulado(g,{x:14,y:6,w:40,h:8},22,555);
+  cereja(g,14,0); cereja(g,44,0);
+  R(g,30,0,3,7,"#ffd60a"); R(g,31,-0,1,2,"#ff8c42");           // velinha
+  return c;
+}
+function frutas(){
+  const [c,g]=novoCanvas(52,40);
+  // tigela
+  blob(g,26,24,48,13,"#4cc9f0"); blob(g,26,24,40,10,"#7cc7ff");
+  R(g,3,23,46,4,"#2a9dcc"); R(g,3,23,46,2,"#bdeaff"); R(g,18,36,16,3,"#2a9dcc");
+  // maçã
+  blob(g,14,8,17,16,"#d62828"); blob(g,12,9,11,12,"#ef476f"); R(g,8,11,3,4,"#ffffff");
+  R(g,13,4,2,5,"#5a3a1e"); blob(g,19,3,9,5,"#58b368");
+  // laranja com textura de casca (pontinhos)
+  blob(g,36,9,19,17,"#f4840a"); blob(g,33,10,13,13,"#ff9f1c");
+  const r=rng(31); for(let i=0;i<26;i++) R(g,29+r()*16,12+r()*13,1,1,"#d96f04");
+  R(g,31,12,3,3,"#ffd6a5"); blob(g,40,4,9,5,"#58b368");
+  // uvas (bolinhas com brilho) caindo na frente
+  const uva=(x,y)=>{ blob(g,x+4,y,9,8,"#6d28a8"); blob(g,x+3,y+1,6,5,"#9b5de5"); R(g,x+2,y+2,2,2,"#e6ccff"); };
+  uva(20,16); uva(27,18); uva(23,23); uva(30,25);
+  // morango
+  blob(g,45,16,11,12,"#ef476f"); R(g,42,15,8,3,"#58b368");
+  const r2=rng(9); for(let i=0;i<10;i++) R(g,41+r2()*9,19+r2()*8,1,1,"#ffd6e0");
+  return c;
+}
+function cesta(){
+  const [c,g]=novoCanvas(56,52);
+  // alça em arco pixel
+  for(let i=0;i<=28;i++){ const a=Math.PI*i/28;
+    const x=Math.round(28-Math.cos(a)*24), y=Math.round(24-Math.sin(a)*22);
+    R(g,x-1,y,4,3,"#8a5a33"); R(g,x-1,y,4,1,"#c98a5a"); }
+  // pão e fruta saindo da cesta
+  blob(g,20,12,22,12,"#e8b06a"); blob(g,18,12,15,9,"#f4c98a");
+  R(g,13,15,5,2,"#c98a5a"); R(g,21,14,5,2,"#c98a5a");         // cortes do pão
+  blob(g,40,13,15,13,"#d62828"); blob(g,38,14,9,9,"#ef476f"); R(g,35,16,3,3,"#ffffff");
+  // pano xadrez dobrado na borda
+  for(let x=0;x<8;x++) for(let y=0;y<2;y++)
+    R(g,6+x*6,24+y*4,6,4,(x+y)%2?"#ffffff":"#ff5d73");
+  // corpo trançado: xadrez de vime luz/sombra + sombra na base
+  for(let y=0;y<5;y++) for(let x=0;x<9;x++){
+    const recuo=y, cor=(x+y)%2 ? "#b07d4f" : "#8a5a33";
+    R(g,5+recuo+x*5,32+y*4,5,4,cor);
+    if((x+y)%2) R(g,5+recuo+x*5,32+y*4,5,1,"#d2a679");
+  }
+  R(g,4,30,48,4,"#6b4226"); R(g,4,30,48,2,"#c98a5a");          // aro
+  dither(g,10,46,36,5,null,"#5d3a1e");
+  return c;
+}
+function suco(){
+  const [c,g]=novoCanvas(32,52);
+  // canudo listrado (atrás do copo)
+  for(let j=0;j<20;j++){ const x=19+Math.round(j*0.28);
+    R(g,x,20-j,4,1,(j%4<2)?"#ff4d7e":"#ffffff"); }
+  // fatia de laranja na borda
+  blob(g,7,9,15,14,"#f4840a"); blob(g,7,10,11,10,"#ffb703"); blob(g,7,11,7,7,"#ffd60a");
+  R(g,6,11,2,7,"#fff3d6"); R(g,3,14,9,2,"#fff3d6");
+  // copo: suco em faixas (gradiente pixel), vidro nas bordas
+  for(let j=0;j<32;j++){
+    const recuo=Math.round(j*0.09), x0=6+recuo, larg=21-recuo*2;
+    const cor=j<6?"#ffb703":j<16?"#ff9f1c":j<26?"#f4840a":"#e56b04";
+    R(g,x0,18+j,larg,1,cor);
+  }
+  R(g,5,16,23,3,"#ffd60a"); R(g,5,16,23,1,"#fff3b0");          // superfície
+  R(g,5,16,2,34,"rgba(255,255,255,.85)"); R(g,26,16,2,34,"rgba(190,230,255,.8)");
+  R(g,8,49,17,3,"rgba(190,230,255,.9)");                       // base do vidro
+  R(g,9,20,3,24,"rgba(255,255,255,.45)");                      // brilho do vidro
+  const r=rng(4);                                              // gotinhas de condensação
+  for(let i=0;i<9;i++) R(g,8+r()*16,20+r()*26,2,2,"rgba(255,255,255,.75)");
+  return c;
+}
+function sanduiche(){
+  const [c,g]=novoCanvas(54,36);
+  blob(g,27,27,52,8,"#d9e6f2"); blob(g,27,27,42,6,"#ffffff");   // prato
+  // metade de trás
+  R(g,8,16,34,5,"#e8b06a"); R(g,8,21,34,3,"#58b368"); R(g,8,24,34,4,"#f4c98a");
+  // metade da frente com camadas: pão, alface ondulada, tomate, queijo escorrendo
+  R(g,14,8,36,6,"#f4c98a"); R(g,14,8,36,2,"#ffe5b4"); R(g,46,8,4,6,"#e0a458");
+  const r=rng(12); for(let i=0;i<14;i++) R(g,16+r()*30,9+r()*3,2,1,"#e0a458"); // miolo
+  for(let x=13;x<51;x+=4) R(g,x,14+((x/4)%2?1:0),4,3,"#58b368");              // alface
+  R(g,15,17,34,4,"#ef476f"); R(g,15,17,34,1,"#ff8fab");                        // tomate
+  R(g,14,21,36,3,"#ffd60a"); R(g,20,24,4,4,"#ffd60a"); R(g,38,24,4,3,"#f4b400"); // queijo
+  R(g,14,25,36,5,"#e8b06a"); R(g,14,28,36,2,"#c98a5a");                        // pão de baixo
+  R(g,31,2,2,7,"#c98a5a"); cereja(g,27,0);                                     // palito + cereja
+  return c;
+}
+function montarSprites(){
+  sprites.cupcake=cupcake(); sprites.bolo=bolo(); sprites.frutas=frutas();
+  sprites.cesta=cesta(); sprites.suco=suco(); sprites.sanduiche=sanduiche();
+}
+
+/* ---------- fundo em cache: céu, grama, toalha xadrez ---------- */
+function montarFundo(){
+  const [c,g]=novoCanvas(W,H);
+  const ceu=["#7cc7ff","#93d4ff","#aee3ff","#c9efff","#e3f7ff"];   // faixas = gradiente pixel
+  const horizonte=Math.round(H*0.36);
+  ceu.forEach((cor,i)=>R(g,0,Math.round(horizonte*i/ceu.length),W,Math.ceil(horizonte/ceu.length)+1,cor));
+  // sol com raios + nuvens
+  const sx=W-30, sy=28;
+  g.fillStyle="#ffd166";
+  for(let i=0;i<8;i++){ const a=i*Math.PI/4; g.fillRect(Math.round(sx+Math.cos(a)*15)-1,Math.round(sy+Math.sin(a)*15)-1,3,3); }
+  blob(g,sx,sy-10,21,20,"#ffd166"); blob(g,sx-2,sy-8,15,14,"#ffe29a");
+  const nuvem=(x,y)=>{ blob(g,x+17,y,36,11,"#ffffff"); blob(g,x+12,y-5,22,9,"#ffffff"); R(g,x+4,y+8,28,3,"#eaf6ff"); };
+  nuvem(8,18); nuvem(58,40); nuvem(118,58);
+  // árvore ipê amarelo à esquerda (preenche o céu, copa em blobs)
+  R(g,14,horizonte-58,7,62,"#6b4226"); R(g,10,horizonte-40,5,20,"#5d3720");
+  const copaR=rng(64), floresIpe=["#ffd60a","#ffea00","#f4b400","#fff3b0"];
+  for(let i=0;i<150;i++){
+    const ang=copaR()*6.28, raio=copaR()*30;
+    R(g,20+Math.cos(ang)*raio,horizonte-78+Math.sin(ang)*raio*0.62,4,4,floresIpe[i%4]);
+  }
+  // arbustos e grama com textura (pontinhos com semente)
+  for(let x=0;x<W;x+=16) blob(g,x+8,horizonte-12,22,16,(x/16)%2?"#3f9d4e":"#58b368");
+  R(g,0,horizonte,W,H-horizonte,"#58b368"); R(g,0,horizonte,W,5,"#7ed492");
+  const r=rng(2024);
+  for(let i=0;i<260;i++) R(g,r()*W,horizonte+4+r()*(H-horizonte-6),2,2,
+    ["#3f9d4e","#7ed492","#a7e8b0"][(r()*3)|0]);
+  for(let i=0;i<26;i++) R(g,r()*W,horizonte+8+r()*(H-horizonte-16),3,3,
+    ["#ff8fab","#ffffff","#ffd60a"][(r()*3)|0]);               // florzinhas
+  // toalha xadrez com perspectiva simples (linhas mais altas na frente)
+  const ty=Math.round(H*0.46);
+  let y=ty, alturaLinha=7;
+  for(let linha=0; y<H-6; linha++){
+    const recuo=Math.max(0,26-linha*7);
+    for(let x=0;x<16;x++)
+      R(g,recuo+x*((W-recuo*2)/16),y,(W-recuo*2)/16+1,alturaLinha,
+        (x+linha)%2?"#ffffff":"#ff5d73");
+    y+=alturaLinha; alturaLinha+=2;
+  }
+  const rf=rng(31);
+  for(let i=0;i<34;i++) R(g,10+rf()*(W-20),ty+14+rf()*(H-ty-24),3,3,
+    ["#ff8fab","#ffd60a","#ffffff"][(rf()*3)|0]);               // pétalas na toalha
+  fundo=c;
+}
+
+/* ---------- responsivo: escala inteira, DPR controlado ---------- */
+function ajustar(){
+  const vw=innerWidth, vh=innerHeight;
+  H=Math.max(288,Math.min(400,Math.round(W*vh/vw)));
+  escala=Math.max(1,Math.floor(Math.min(vw/W,vh/H)));
+  const dpr=Math.min(devicePixelRatio||1,CONFIG.dprMaximo);
+  canvas.width=W*escala; canvas.height=H*escala;
+  canvas.style.width=(W*escala)+"px"; canvas.style.height=(H*escala)+"px";
+  canvas.dataset.dpr=dpr.toFixed(2); canvas.dataset.escala=String(escala);
+  ctx.imageSmoothingEnabled=false;
+  montarFundo();
+}
+new ResizeObserver(ajustar).observe(document.body);
+addEventListener("orientationchange",ajustar);
+
+/* ---------- vapor + brilho + bolhas (pool fixo) ---------- */
+const vapor=Array.from({length:CONFIG.vaporMax},(_,i)=>({
+  fase:i/CONFIG.vaporMax, desvio:(i%5-2)*3, fonte:i%2 }));   // 0=bolo, 1=cupcake
+function posicoes(){
+  const mesaY=Math.round(H*0.46);
+  return {
+    cesta:    { x:128, y:mesaY-34 },
+    bolo:     { x:52,  y:mesaY-40 },
+    frutas:   { x:4,   y:mesaY-24 },
+    suco:     { x:152, y:Math.round(H*0.68)-52 },
+    cupcake:  { x:12,  y:Math.round(H*0.74)-50 },
+    sanduiche:{ x:66,  y:Math.round(H*0.82)-36 }
+  };
+}
+function sombra(x,y,larg){                                     // sombra de contato
+  ctx.fillStyle="rgba(90,20,40,.28)";
+  for(let j=0;j<4;j++){ const recuo=j*3; ctx.fillRect(Math.round(x+recuo),Math.round(y+j),larg-recuo*2,1); }
+}
+function brilho(x,y,t,fase){                                   // estrela pixel 4 pontas
+  const p=((t*0.7+fase)%1), tam=p<0.5?Math.round(p*8):Math.round((1-p)*8);
+  if(tam<1) return;
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(Math.round(x),Math.round(y-tam),1,tam*2+1);
+  ctx.fillRect(Math.round(x-tam),Math.round(y),tam*2+1,1);
+  ctx.fillStyle="#ffd60a"; ctx.fillRect(Math.round(x),Math.round(y),1,1);
+}
+function desenhar(t){
+  ctx.setTransform(escala,0,0,escala,0,0);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(fundo,0,0);
+  const p=posicoes();
+  // sombras + sprites de trás para frente (cache, posição inteira)
+  sombra(p.cesta.x+4,p.cesta.y+50,48);     ctx.drawImage(sprites.cesta,p.cesta.x,p.cesta.y);
+  sombra(p.bolo.x+4,p.bolo.y+54,60);       ctx.drawImage(sprites.bolo,p.bolo.x,p.bolo.y);
+  sombra(p.frutas.x+4,p.frutas.y+38,44);   ctx.drawImage(sprites.frutas,p.frutas.x,p.frutas.y);
+  sombra(p.suco.x+2,p.suco.y+50,28);       ctx.drawImage(sprites.suco,p.suco.x,p.suco.y);
+  sombra(p.cupcake.x+4,p.cupcake.y+48,38); ctx.drawImage(sprites.cupcake,p.cupcake.x,p.cupcake.y);
+  sombra(p.sanduiche.x+4,p.sanduiche.y+34,46); ctx.drawImage(sprites.sanduiche,p.sanduiche.x,p.sanduiche.y);
+
+  if(!reduzMovimento){
+    // borboletas voando no céu (asa abre/fecha trocando a largura)
+    const borbs=[["#ff8fb5",0],["#7cc7ff",2.4],["#c39bff",4.4]];
+    borbs.forEach(([cor,fase],i)=>{
+      const bx=W/2+Math.sin(t*0.4+fase)*(W*0.34);
+      const by=44+i*30+Math.sin(t*1.4+fase*2)*10;
+      const asa=Math.abs(Math.sin(t*9+fase))>0.4?6:3;
+      ctx.fillStyle=cor;
+      ctx.fillRect(Math.round(bx-asa),Math.round(by),asa,4);
+      ctx.fillRect(Math.round(bx+2),Math.round(by),asa,4);
+      ctx.fillRect(Math.round(bx-asa+1),Math.round(by+5),asa-1,3);
+      ctx.fillRect(Math.round(bx+2),Math.round(by+5),asa-1,3);
+      ctx.fillStyle="#2b2135"; ctx.fillRect(Math.round(bx),Math.round(by-1),2,10);
+    });
+    // vapor subindo em onda (quadradinhos translúcidos)
+    for(const v of vapor){
+      const prog=((t*0.22+v.fase)%1);
+      const base=v.fonte? {x:p.cupcake.x+20,y:p.cupcake.y-2} : {x:p.bolo.x+34,y:p.bolo.y-2};
+      const x=base.x+v.desvio+Math.sin((prog*5)+v.fase*9)*4;
+      const y=base.y-prog*30, tam=2+Math.round(prog*3);
+      ctx.fillStyle=`rgba(255,255,255,${(0.55*(1-prog)).toFixed(2)})`;
+      ctx.fillRect(Math.round(x),Math.round(y),tam,tam);
+    }
+    // bolhas subindo no suco (ciclo determinístico, sem alocação)
+    for(let i=0;i<7;i++){
+      const prog=((t*0.35+i/7)%1);
+      const x=p.suco.x+9+((i*5)%13)+Math.sin(t*3+i)*1;
+      const y=p.suco.y+46-prog*26;
+      ctx.fillStyle="rgba(255,243,176,.9)";
+      ctx.fillRect(Math.round(x),Math.round(y),2,2);
+    }
+    // brilhos leves nas cerejas e no copo
+    brilho(p.bolo.x+19,p.bolo.y+4,t,0.1);
+    brilho(p.cupcake.x+37,p.cupcake.y+4,t,0.55);
+    brilho(p.suco.x+11,p.suco.y+24,t,0.8);
+    brilho(p.frutas.x+10,p.frutas.y+12,t,0.35);
+  }
+}
+
+/* ---------- loop: delta time com teto + pausa inteligente ---------- */
+let rodando=true, visivel=true, ultimo=0, tempo=0, acumulador=0, quadros=0;
+const botao=document.getElementById("pausa");
+botao.addEventListener("click",()=>{
+  rodando=!rodando;
+  botao.textContent=rodando?"Pausar":"Continuar";
+  botao.setAttribute("aria-pressed",String(!rodando));
+  canvas.dataset.pausado=String(!rodando);
+});
+document.addEventListener("visibilitychange",()=>{ visivel=!document.hidden; });
+new IntersectionObserver(e=>{ visivel=e[0].isIntersecting && !document.hidden; }).observe(canvas);
+
+function loop(agora){
+  requestAnimationFrame(loop);
+  if(!rodando||!visivel){ ultimo=agora; return; }
+  const dt=Math.min((agora-ultimo)/1000,0.05);
+  ultimo=agora; acumulador+=dt;
+  const passo=1/CONFIG.fpsMaximo;
+  if(acumulador<passo) return;
+  tempo+=acumulador*(reduzMovimento?0.2:1);
+  acumulador-=passo; quadros++;
+  desenhar(tempo);
+  canvas.dataset.quadros=String(quadros);
+  canvas.dataset.tempo=tempo.toFixed(2);
+}
+montarSprites();
+ajustar();
+desenhar(0.4);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

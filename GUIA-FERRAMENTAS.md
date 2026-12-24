@@ -44,3 +44,12 @@ Playwright, HTML+CSS pixel art, JavaScript (base de tudo).
 - **2D bonito:** proporção pixel-plush, piscar trocando sprite, squash leve, sombra de contato, parallax em camadas, luz por gradiente.
 - Dos 50 itens novos, 20 estão testados no modelo e 30 estão só listados pra quando precisar.
 - Lista completa atual: **351 itens** no README.
+
+## Pesquisa ampla de textura e qualidade (24/12/2026, itens 352-773)
+- Foram examinados mais de 500 candidatos no GitHub/web (frentes: ferramentas pixel, comida/texturas, personagem plush, cenário/front e bibliotecas HTML/Python/Java).
+- Entraram **422 itens novos distintos** no README, total numerado **773**. Auditoria honesta: os 351 antigos tinham algumas duplicatas internas (Piskel, Zdog, Rive, Lottie etc.), então o total distinto real é um pouco menor que 773; os novos foram deduplicados entre si e contra os nomes antigos.
+- Status: os 422 novos estão **listados** (pesquisados, com fonte/licença quando verificável), não baixados/instalados. Não copiar código/arte de terceiros sem conferir licença; reimplementar a técnica.
+- Modelos novos testados no celular (Chromium/Playwright, sem erro de console, frames mudando): **modelo-comida-pixel.html**, **modelo-texturas-pixel.html**, **modelo-personagem-plush.html**, **modelo-cenario-piquenique.html**.
+
+### Técnicas testadas nos modelos novos
+1. Sombreamento 3 tons por material. 2. Dithering xadrez em transição. 3. Granulado com semente fixa. 4. Cristais de açúcar cintilando. 5. Forminha/creme de cupcake em camadas. 6. Cobertura de bolo escorrendo. 7. Fruta com brilho localizado. 8. Cesta trançada. 9. Vidro de suco com reflexo. 10. Sanduíche em camadas. 11. Água com onda senoidal. 12. Madeira com veio e reflexo em degraus. 13. Tecido/toalha com dobra por seno. 14. Vidro com reflexo diagonal. 15. Metal com faixa de luz. 16. Pedra com manchas/clusters. 17. Pelo em quadros cacheados. 18. Personagem sentado pixel-plush. 19. Olho fino com cílio e brilho. 20. Piscar trocando sprite em cache. 21. Bochecha suave. 22. Costura tracejada. 23. Contorno seletivo. 24. Sombra de contato. 25. Respiração leve de 1px. 26. Grama com tufos e manchas. 27. Ipê amarelo com muitas flores e pétalas caindo. 28. Nuvens em velocidades diferentes. 29. Sol com raios girando devagar. 30. Cabana com janela quente e fumaça. 31. Toalha xadrez com perspectiva leve. 32. Borboletas voando. 33. Parallax leve inteiro. 34. Escala inteira + pixelated. 35. Cache de fundo/sprites. 36. Delta time com teto e pausa fora da tela/aba oculta.

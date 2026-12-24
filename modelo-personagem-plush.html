@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modelo Personagem Pixel-Plush — trio sentado</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a3e}
+  body{min-height:100dvh;display:grid;place-items:center;font-family:system-ui,sans-serif;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#bfe8ff}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  button{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border:0;border-radius:999px;
+    padding:10px 16px;font-size:15px;background:rgba(30,15,50,.78);color:#fff;cursor:pointer}
+  button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="cena" role="img" aria-label="Trio pixel-plush sentado: gatinho pequeno, personagem de capuz com rabinho e gatinha de laço, piscando"></canvas>
+<p class="sr-only">Modelo reutilizável de personagens pixel-plush sentados, nítido e leve no celular.</p>
+<button id="pausa" type="button" aria-pressed="false">Pausar</button>
+<script>
+"use strict";
+/* ================================================================
+   MODELO PERSONAGEM PIXEL-PLUSH (genérico, sem copiar franquias)
+   Trio sentado: gatinho pequeno | capuz com rabinho | gatinha de laço
+   Técnicas testáveis:
+   - sprite em cache por estado (olhos abertos/fechados): piscar = trocar imagem
+   - contorno seletivo + rampa de 3 tons + pontinhos de pelo (seed fixa)
+   - costura tracejada (barriga/orelhas/patas) = leitura "pelúcia"
+   - olhos finos e pequenos + cílios de 1px + bochecha suave
+   - sombra de contato elíptica sob cada personagem
+   - escala inteira + image-rendering:pixelated (sem borrão)
+   - delta time com teto, ~30fps, pausa em aba oculta/fora da tela
+   - prefers-reduced-motion respeitado
+   ================================================================ */
+const CONFIG={larguraLogica:180,fpsMaximo:30,velocidade:1};
+const reduzMovimento=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canvas=document.getElementById("cena");
+const ctx=canvas.getContext("2d",{alpha:false});
+ctx.imageSmoothingEnabled=false;
+let W=CONFIG.larguraLogica,H=360,escala=1,fundo=null;
+const sprites={};
+
+/* RNG com seed: pelo/flores iguais a cada resize (cache estável) */
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function novoCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d");g.imageSmoothingEnabled=false;return[c,g]}
+const R=(g,x,y,w,h,cor)=>{g.fillStyle=cor;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+/* elipse pixel por faixas horizontais (sem anti-alias) */
+function elipse(g,cx,cy,rx,ry,cor){g.fillStyle=cor;
+  for(let y=-ry;y<=ry;y++){const w=Math.floor(rx*Math.sqrt(1-(y*y)/(ry*ry)));
+    g.fillRect(cx-w,cy+y,w*2+1,1)}}
+/* forma com contorno: desenha maior na cor do contorno, menor por cima */
+function forma(g,cx,cy,rx,ry,cor,contorno){elipse(g,cx,cy,rx+1,ry+1,contorno);elipse(g,cx,cy,rx,ry,cor)}
+function triangulo(g,x,y,w,h,cor){g.fillStyle=cor;
+  for(let i=0;i<h;i++){const t=i/(h-1||1);const ww=Math.max(1,Math.round(w*t));
+    g.fillRect(Math.round(x+(w-ww)/2),y+i,ww,1)}}
+/* pontinhos de pelo dentro de uma elipse */
+function pelo(g,cx,cy,rx,ry,cor,seed,n){const r=rng(seed);g.fillStyle=cor;
+  for(let i=0;i<n;i++){const a=r()*6.283,d=Math.sqrt(r());
+    g.fillRect(Math.round(cx+Math.cos(a)*rx*d),Math.round(cy+Math.sin(a)*ry*d),1,1)}}
+/* costura tracejada vertical/horizontal */
+function costuraV(g,x,y0,y1,cor){for(let y=y0;y<y1;y+=3)R(g,x,y,1,2,cor)}
+function costuraH(g,x0,x1,y,cor){for(let x=x0;x<x1;x+=3)R(g,x,y,2,1,cor)}
+/* olho fino: 2x4 aberto com brilho; fechado = linha curva de 1px. Cílio fino fora. */
+function olho(g,x,y,aberto,contorno,lado){
+  if(aberto){R(g,x,y,2,4,contorno);R(g,x,y,1,1,"#ffffff");
+    R(g,x+(lado<0?-2:2),y-1,2,1,contorno);          /* cílio */
+    R(g,x+(lado<0?-2:3),y+1,1,1,contorno);}
+  else{R(g,x-1,y+2,4,1,contorno);R(g,x,y+3,2,1,contorno);
+    R(g,x+(lado<0?-2:3),y+1,1,1,contorno);}          /* cílio no fechar */
+}
+function bochecha(g,x,y,cor){R(g,x,y,4,2,cor);R(g,x+1,y+2,2,1,cor)}
+
+/* ---------------- gatinho pequeno (sentado como gato normal) ---------------- */
+function gatinho(aberto){
+  const[c,g]=novoCanvas(46,52),O="#3a2f3f",base="#cfc8d8",sombra="#a89db5",luz="#efeaf4";
+  /* rabo enrolado ao lado */
+  elipse(g,38,44,7,4,O);elipse(g,38,43,6,3,sombra);R(g,41,38,3,5,sombra);R(g,41,37,3,2,base);
+  /* corpo sentado */
+  forma(g,21,40,13,10,base,O);elipse(g,21,42,8,7,luz);
+  costuraV(g,21,36,48,sombra);
+  /* patinhas da frente */
+  forma(g,15,49,4,2,base,O);forma(g,27,49,4,2,base,O);
+  costuraH(g,13,18,48,sombra);costuraH(g,25,30,48,sombra);
+  /* orelhas */
+  triangulo(g,6,2,10,11,O);triangulo(g,7,4,8,9,base);triangulo(g,9,6,4,5,"#f2a7bb");
+  triangulo(g,26,2,10,11,O);triangulo(g,27,4,8,9,base);triangulo(g,29,6,4,5,"#f2a7bb");
+  /* cabeça */
+  forma(g,21,20,15,12,base,O);elipse(g,16,15,7,5,luz);
+  /* listrinhas de tabby */
+  R(g,17,9,2,4,sombra);R(g,21,8,2,4,sombra);R(g,25,9,2,4,sombra);
+  pelo(g,21,20,13,10,sombra,11,26);
+  olho(g,13,19,aberto,O,-1);olho(g,27,19,aberto,O,1);
+  bochecha(g,8,24,"#f6c3d0");bochecha(g,30,24,"#f6c3d0");
+  R(g,20,24,3,2,"#e56b8c");                          /* focinho */
+  R(g,18,27,3,1,O);R(g,22,27,3,1,O);                 /* boquinha ω */
+  /* bigodes finos */
+  R(g,2,23,6,1,"#8d8299");R(g,3,26,5,1,"#8d8299");
+  R(g,34,23,6,1,"#8d8299");R(g,34,26,5,1,"#8d8299");
+  return c;
+}
+/* ---------------- capuz com rabinho (genérico) ---------------- */
+function capuz(aberto){
+  const[c,g]=novoCanvas(60,66),O="#241a30",cap="#4a3566",capS="#37264d",capL="#62488a",
+        pele="#ffe6d6",peleS="#f2c9ae",roupa="#5b4178";
+  /* rabinho fino com ponta de pá (atrás do corpo) */
+  R(g,50,52,7,3,capS);R(g,55,44,3,10,capS);R(g,53,38,7,6,cap);R(g,55,36,3,3,cap);
+  R(g,54,40,2,2,capL);
+  /* corpo sentado: roupa larga, base firme */
+  forma(g,28,54,17,11,roupa,O);elipse(g,28,56,10,8,capS);
+  costuraV(g,28,48,63,capL);
+  forma(g,17,63,6,2,cap,O);forma(g,39,63,6,2,cap,O); /* pezinhos */
+  costuraH(g,13,21,62,capL);costuraH(g,35,43,62,capL);
+  /* bracinhos */
+  elipse(g,13,50,4,7,O);elipse(g,13,50,3,6,roupa);
+  elipse(g,43,50,4,7,O);elipse(g,43,50,3,6,roupa);
+  R(g,9,56,4,3,pele);R(g,43,56,4,3,pele);
+  /* capuz: pontinhas macias viradas */
+  triangulo(g,8,0,11,13,O);triangulo(g,9,2,9,11,cap);R(g,11,3,3,4,capL);
+  triangulo(g,37,0,11,13,O);triangulo(g,38,2,9,11,cap);R(g,42,3,3,4,capL);
+  forma(g,28,24,19,17,cap,O);elipse(g,21,14,9,6,capL);
+  pelo(g,28,16,16,8,capS,23,30);
+  /* rosto */
+  forma(g,28,27,14,12,pele,capS);elipse(g,23,22,6,4,"#fff2e6");
+  pelo(g,28,27,12,10,peleS,29,14);
+  /* franjinha sob o capuz */
+  R(g,17,17,22,3,capS);R(g,19,20,4,2,capS);R(g,26,20,4,2,capS);R(g,33,20,4,2,capS);
+  olho(g,20,26,aberto,O,-1);olho(g,34,26,aberto,O,1);
+  bochecha(g,15,31,"#e8b7c9");bochecha(g,37,31,"#e8b7c9"); /* malva, não rosa-choque */
+  /* sorriso travesso pequeno */
+  R(g,25,33,6,1,O);R(g,30,32,2,1,O);R(g,27,34,2,1,"#ffffff");
+  /* pingente de estrela (identidade própria, sem caveira) */
+  R(g,27,43,3,3,"#ffd166");R(g,28,42,1,5,"#ffd166");R(g,26,44,5,1,"#ffd166");
+  return c;
+}
+/* ---------------- gatinha de laço (genérica) ---------------- */
+function gatinha(aberto){
+  const[c,g]=novoCanvas(60,66),O="#3a2a35",base="#ffffff",sombra="#e8d9e2",luz="#ffffff",
+        vestido="#ff9ebb",vestS="#f2789f",laco="#ff5d8f";
+  /* rabinho branco enrolado */
+  elipse(g,52,58,7,4,O);elipse(g,52,57,6,3,sombra);R(g,55,51,3,6,base);R(g,55,50,3,2,laco);
+  /* vestido sentado (saia larga) */
+  forma(g,28,54,18,11,vestido,O);elipse(g,28,58,13,7,vestS);
+  costuraH(g,14,42,60,"#ffd3e2");costuraV(g,28,47,62,"#ffd3e2");
+  forma(g,17,63,6,2,base,O);forma(g,39,63,6,2,base,O);
+  costuraH(g,13,21,62,sombra);costuraH(g,35,43,62,sombra);
+  /* bracinhos */
+  elipse(g,11,50,4,7,O);elipse(g,11,50,3,6,base);
+  elipse(g,45,50,4,7,O);elipse(g,45,50,3,6,base);
+  /* orelhas */
+  triangulo(g,9,2,12,14,O);triangulo(g,10,4,10,12,base);triangulo(g,13,7,4,6,"#ffc2d4");
+  triangulo(g,35,2,12,14,O);triangulo(g,36,4,10,12,base);triangulo(g,39,7,4,6,"#ffc2d4");
+  /* cabeça larga de pelúcia */
+  forma(g,28,25,19,15,base,O);elipse(g,21,17,8,5,luz);
+  pelo(g,28,25,16,12,sombra,37,24);
+  /* laço pequeno na orelha direita */
+  elipse(g,40,10,5,4,O);elipse(g,40,10,4,3,laco);
+  elipse(g,50,10,5,4,O);elipse(g,50,10,4,3,laco);
+  R(g,43,7,4,6,"#d6336c");R(g,44,8,2,2,"#ff8fb5");
+  olho(g,20,25,aberto,O,-1);olho(g,34,25,aberto,O,1);
+  bochecha(g,13,30,"#ffb3c6");bochecha(g,39,30,"#ffb3c6");
+  R(g,27,29,3,2,"#f2c14e");                          /* narizinho amarelo */
+  R(g,25,32,3,1,O);R(g,29,32,3,1,O);                 /* boquinha própria */
+  R(g,3,27,7,1,"#c9b3c0");R(g,4,30,6,1,"#c9b3c0");   /* bigodes */
+  R(g,46,27,7,1,"#c9b3c0");R(g,46,30,6,1,"#c9b3c0");
+  return c;
+}
+function borboleta(aberta,cor){const[c,g]=novoCanvas(16,12),l=aberta?6:3;
+  elipse(g,8-l+1,4,l,3,cor);elipse(g,8+l-1,4,l,3,cor);
+  elipse(g,8-l+2,9,Math.max(2,l-2),2,cor);elipse(g,8+l-2,9,Math.max(2,l-2),2,cor);
+  R(g,7,2,2,9,"#2b2135");return c}
+function montarSprites(){
+  sprites.bA=borboleta(true,"#ff8fb5");sprites.bB=borboleta(false,"#ff8fb5");
+  sprites.cA=borboleta(true,"#7cc7ff");sprites.cB=borboleta(false,"#7cc7ff");
+  sprites.gatinhoAberto=gatinho(true);  sprites.gatinhoFechado=gatinho(false);
+  sprites.capuzAberto=capuz(true);      sprites.capuzFechado=capuz(false);
+  sprites.gatinhaAberto=gatinha(true);  sprites.gatinhaFechado=gatinha(false);
+}
+
+/* ---------------- fundo simples em cache (foco nos personagens) ---------------- */
+function montarFundo(){
+  const[c,g]=novoCanvas(W,H),r=rng(7);
+  const ceu=g.createLinearGradient(0,0,0,H*0.62);
+  ceu.addColorStop(0,"#8fd4ff");ceu.addColorStop(1,"#e3f6ff");
+  g.fillStyle=ceu;g.fillRect(0,0,W,H);
+  /* sol suave + nuvens */
+  elipse(g,W-26,34,13,13,"#ffd166");elipse(g,W-26,34,9,9,"#ffe29a");
+  const nuvem=(x,y)=>{elipse(g,x,y,18,6,"#ffffff");elipse(g,x-4,y-4,11,5,"#ffffff");elipse(g,x+8,y-3,9,4,"#f2faff")};
+  nuvem(34,36);nuvem(W-58,66);nuvem(52,88);
+  /* colinas + grama texturizada */
+  elipse(g,20,H*0.60,90,26,"#8fd694");elipse(g,W-10,H*0.62,90,28,"#7cc98a");
+  R(g,0,H*0.60,W,H*0.40,"#5fb96e");R(g,0,H*0.60,W,5,"#86d492");
+  /* ipê distante + cabaninha (preenche o meio da cena) */
+  R(g,24,H*0.42,5,H*0.20,"#6b4226");
+  elipse(g,26,H*0.40,23,15,"#f4b400");elipse(g,14,H*0.45,12,9,"#ffd60a");elipse(g,38,H*0.45,12,9,"#ffea00");
+  const r2=rng(13);for(let i=0;i<220;i++)R(g,26+(r2()-0.5)*42,H*0.41+(r2()-0.5)*26,2,2,["#ffd60a","#fff3b0","#ffb703"][i%3]);
+  R(g,W-44,H*0.50,34,24,"#a9744a");triangulo(g,W-48,H*0.50-16,42,17,"#7a3b2e");
+  R(g,W-36,H*0.50+8,9,16,"#5d3a1f");R(g,W-22,H*0.50+6,8,8,"#ffe9a8");
+  for(let i=0;i<420;i++){const x=r()*W,y=H*0.61+r()*H*0.37;
+    R(g,x,y,1,2,["#4da45c","#74cc82","#93dd9c"][i%3])}
+  for(let i=0;i<46;i++){const x=r()*W,y=H*0.64+r()*H*0.32;
+    R(g,x,y,2,2,["#ff8fb5","#ffffff","#ffd60a","#ff5d8f"][i%4]);R(g,x,y-1,1,1,"#fff7ae")}
+  /* toalha xadrez reta sob o trio */
+  const ty=Math.round(H*0.845);
+  for(let x=0;x<15;x++)for(let y=0;y<4;y++)
+    R(g,6+x*11,ty+y*9,11,9,(x+y)%2?"#ffffff":"#ff7d95");
+  R(g,6,ty,W-12,2,"#e56b8c");
+  fundo=c;
+}
+
+/* ---------------- responsivo: escala inteira ---------------- */
+function ajustar(){
+  const vw=innerWidth,vh=innerHeight;
+  H=Math.max(280,Math.min(430,Math.round(W*vh/vw)));
+  escala=Math.max(1,Math.floor(Math.min(vw/W,vh/H)));
+  canvas.width=W*escala;canvas.height=H*escala;
+  canvas.style.width=(W*escala)+"px";canvas.style.height=(H*escala)+"px";
+  ctx.imageSmoothingEnabled=false;
+  montarFundo();
+}
+new ResizeObserver(ajustar).observe(document.body);
+addEventListener("orientationchange",ajustar);
+
+/* ---------------- animação: delta time + pausa inteligente ---------------- */
+let rodando=true,visivel=true,ultimo=0,tempo=0,acumulador=0,frames=0;
+const botao=document.getElementById("pausa");
+botao.addEventListener("click",()=>{rodando=!rodando;
+  botao.textContent=rodando?"Pausar":"Continuar";
+  botao.setAttribute("aria-pressed",String(!rodando))});
+document.addEventListener("visibilitychange",()=>{visivel=!document.hidden});
+new IntersectionObserver(e=>{visivel=e[0].isIntersecting&&!document.hidden}).observe(canvas);
+
+const piscando=(t,d)=>((t+d)%3.6)<0.16;   /* pisca 160ms, cada um no seu ritmo */
+
+function desenhar(t){
+  ctx.setTransform(escala,0,0,escala,0,0);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(fundo,0,0);
+  const baseY=Math.round(H*0.845)+8;      /* pés sobre a toalha */
+  const respira=reduzMovimento?0:Math.round(Math.sin(t*2.1)*1);
+  const trio=[
+    ["gatinho",6,  baseY-52,0.0,46],
+    ["capuz",  60, baseY-66,1.2,60],
+    ["gatinha",116,baseY-66,2.3,60],
+  ];
+  for(const[nome,x,y,desloc,larg]of trio){
+    /* sombra de contato */
+    ctx.fillStyle="rgba(35,70,40,.35)";
+    const sw=larg-12;
+    ctx.fillRect(x+6,baseY-2,sw,3);ctx.fillRect(x+10,baseY+1,sw-8,2);
+    const spr=sprites[nome+(piscando(t,desloc)?"Fechado":"Aberto")];
+    ctx.drawImage(spr,x,Math.round(y+respira));
+  }
+  const borbs=[[sprites.bA,sprites.bB,0],[sprites.cA,sprites.cB,2.6]];
+  borbs.forEach(([a,b,fase],i)=>{
+    const bx=W/2+Math.sin(t*0.45+fase)*(W*0.36);
+    const by=H*0.34+Math.sin(t*1.3+fase*2)*14+i*20;
+    ctx.drawImage((Math.floor(t*9+fase*5)%2)?a:b,Math.round(bx),Math.round(by));
+  });
+  frames++;
+}
+function loop(agora){
+  requestAnimationFrame(loop);
+  if(!rodando||!visivel){ultimo=agora;return}
+  const dt=Math.min((agora-ultimo)/1000,0.05);   /* teto anti-salto */
+  ultimo=agora;acumulador+=dt;
+  if(acumulador<1/CONFIG.fpsMaximo)return;
+  tempo+=acumulador*CONFIG.velocidade*(reduzMovimento?0.2:1);
+  acumulador=0;desenhar(tempo);
+}
+montarSprites();ajustar();desenhar(0);requestAnimationFrame(loop);
+/* gancho p/ testes automatizados (não afeta o uso) */
+window.__modelo={desenhar:(t)=>desenhar(t),estado:()=>({tempo,frames,W,H,escala,rodando,visivel})};
+</script>
+</body>
+</html>

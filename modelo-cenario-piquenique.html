@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modelo Cenário Piquenique — pixel com parallax leve</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#17351f}
+  body{min-height:100dvh;display:grid;place-items:center;font-family:system-ui,sans-serif;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#aee3ff}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  button{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border:0;border-radius:999px;
+    padding:10px 16px;font-size:15px;background:rgba(15,45,25,.78);color:#fff;cursor:pointer}
+  button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="cena" role="img" aria-label="Cenário pixel de piquenique: ipê amarelo, cabana, toalha xadrez, flores, nuvens, sol com raios e borboletas"></canvas>
+<p class="sr-only">Modelo reutilizável de cenário pixel de piquenique com parallax leve, nítido e leve no celular.</p>
+<button id="pausa" type="button" aria-pressed="false">Pausar</button>
+<script>
+"use strict";
+/* ================================================================
+   MODELO CENÁRIO PIQUENIQUE (pixel, bonito e leve)
+   Camadas em cache (desenha 1x, só compõe por frame):
+     fundo  = céu, colinas, ipê amarelo, cabana
+     frente = grama texturizada, jardim de flores, toalha xadrez, comidas
+   Dinâmico (barato): nuvens em 2 velocidades, raios do sol girando
+   devagar, borboletas (troca de sprite), pétalas com pool fixo,
+   fumaça da chaminé, parallax leve de câmera (±2px, inteiro).
+   Escala inteira + pixelated, delta time com teto, ~30fps,
+   pausa em aba oculta/fora da tela, prefers-reduced-motion.
+   Seed fixa: textura igual a cada resize.
+   ================================================================ */
+const CONFIG={larguraLogica:180,fpsMaximo:30,petalasMax:26};
+const reduzMovimento=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canvas=document.getElementById("cena");
+const ctx=canvas.getContext("2d",{alpha:false});
+ctx.imageSmoothingEnabled=false;
+let W=CONFIG.larguraLogica,H=360,escala=1;
+let camadaFundo=null,camadaFrente=null;
+const sprites={};
+
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function novoCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d");g.imageSmoothingEnabled=false;return[c,g]}
+const R=(g,x,y,w,h,cor)=>{g.fillStyle=cor;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+function elipse(g,cx,cy,rx,ry,cor){g.fillStyle=cor;
+  for(let y=-ry;y<=ry;y++){const w=Math.floor(rx*Math.sqrt(1-(y*y)/(ry*ry)));
+    g.fillRect(cx-w,cy+y,w*2+1,1)}}
+function triangulo(g,x,y,w,h,cor){g.fillStyle=cor;
+  for(let i=0;i<h;i++){const ww=Math.max(1,Math.round(w*(i/(h-1||1))));
+    g.fillRect(Math.round(x+(w-ww)/2),y+i,ww,1)}}
+
+/* ---------------- sprites dinâmicos em cache ---------------- */
+function nuvemSprite(){
+  const[c,g]=novoCanvas(52,22);
+  elipse(g,26,14,24,7,"#eaf6ff");elipse(g,26,12,23,7,"#ffffff");
+  elipse(g,18,8,12,6,"#ffffff");elipse(g,34,9,11,5,"#ffffff");
+  R(g,10,17,32,2,"#d8efff");
+  return c;
+}
+function borboleta(aberta,cor,cor2){
+  const[c,g]=novoCanvas(18,14),l=aberta?7:3;
+  elipse(g,9-l+1,4,l,3,cor);elipse(g,9+l-1,4,l,3,cor);
+  elipse(g,9-l+2,10,Math.max(2,l-2),2,cor2);elipse(g,9+l-2,10,Math.max(2,l-2),2,cor2);
+  R(g,8,2,2,10,"#2b2135");R(g,6,0,1,2,"#2b2135");R(g,11,0,1,2,"#2b2135");
+  R(g,9-l+1,3,2,2,"#ffffff");R(g,9+l-2,3,2,2,"#ffffff");
+  return c;
+}
+function montarSprites(){
+  sprites.nuvem=nuvemSprite();
+  sprites.bA=borboleta(true,"#ff8fb5","#ffb3c6");sprites.bB=borboleta(false,"#ff8fb5","#ffb3c6");
+  sprites.cA=borboleta(true,"#7cc7ff","#bde6ff");sprites.cB=borboleta(false,"#7cc7ff","#bde6ff");
+  sprites.dA=borboleta(true,"#ffd166","#ffe29a");sprites.dB=borboleta(false,"#ffd166","#ffe29a");
+}
+
+/* ---------------- camada de fundo: céu, colinas, ipê, cabana ---------------- */
+function montarFundo(){
+  const[c,g]=novoCanvas(W,H),r=rng(41),horizonte=Math.round(H*0.58);
+  const ceu=g.createLinearGradient(0,0,0,horizonte);
+  ceu.addColorStop(0,"#6fc4ff");ceu.addColorStop(0.6,"#aee3ff");ceu.addColorStop(1,"#e8f8ff");
+  g.fillStyle=ceu;g.fillRect(0,0,W,horizonte+2);
+  /* brilho do sol (disco fixo; raios giram na camada dinâmica) */
+  elipse(g,W-30,42,20,20,"rgba(255,240,170,.45)");
+  elipse(g,W-30,42,13,13,"#ffd166");elipse(g,W-30,42,9,9,"#ffe9a8");
+  R(g,W-34,38,3,3,"#fff7d6");
+  /* colinas distantes */
+  elipse(g,6,horizonte+6,86,30,"#9adba4");elipse(g,W+6,horizonte+8,92,34,"#86cf94");
+  elipse(g,W/2,horizonte+16,110,30,"#7cc98a");
+
+  /* ---- ipê amarelo (esquerda) ---- */
+  const tx=42,base=horizonte+26;
+  R(g,tx-3,base-64,7,64,"#6b4226");R(g,tx-3,base-64,2,64,"#8a5a33");
+  for(let i=0;i<12;i++){R(g,tx-2-i,base-48-i,4,3,"#6b4226");R(g,tx+2+i,base-52-i,4,3,"#6b4226")}
+  elipse(g,tx,base+2,20,4,"rgba(35,70,40,.30)");      /* sombra da árvore */
+  const copas=[[tx,base-92,30,20],[tx-22,base-78,18,14],[tx+22,base-80,18,14],
+               [tx-12,base-104,20,13],[tx+14,base-102,19,13]];
+  for(const[cx,cy,rx,ry]of copas)elipse(g,cx,cy,rx,ry,"#e8a812");
+  const tons=["#ffd60a","#ffea00","#f4b400","#fff3b0","#ffb703"];
+  for(let i=0;i<620;i++){
+    const[cx,cy,rx,ry]=copas[i%copas.length],a=r()*6.283,d=Math.sqrt(r());
+    const x=cx+Math.cos(a)*rx*d,y=cy+Math.sin(a)*ry*d;
+    R(g,x,y,r()<0.3?3:2,2,tons[(r()*tons.length)|0]);
+  }
+  for(let i=0;i<40;i++)R(g,tx-30+r()*60,base-4+r()*10,2,1,"#ffd60a"); /* pétalas no chão */
+
+  /* ---- cabana (direita) ---- */
+  const cx0=W-72,cy0=horizonte-40,cw=58,ch=48;
+  elipse(g,cx0+cw/2,cy0+ch+3,34,4,"rgba(35,70,40,.30)");
+  R(g,cx0,cy0,cw,ch,"#a9744a");
+  for(let y=0;y<ch;y+=6){R(g,cx0,cy0+y,cw,1,"#8a5a33");R(g,cx0,cy0+y+1,cw,1,"#c08a58")}
+  for(let i=0;i<26;i++)R(g,cx0+r()*cw,cy0+r()*ch,3,1,"#8a5a33");
+  /* telhado */
+  triangulo(g,cx0-7,cy0-26,cw+14,27,"#7a3b2e");
+  for(let y=0;y<24;y+=5){const w=(cw+14)*(y/26);
+    R(g,cx0-7+(cw+14-w)/2,cy0-26+y,w,1,"#96503d")}
+  R(g,cx0+34,cy0-34,8,18,"#8d6e63");R(g,cx0+33,cy0-36,10,3,"#6d4c41"); /* chaminé */
+  /* porta + janela quente */
+  R(g,cx0+8,cy0+18,15,30,"#5d3a1f");R(g,cx0+10,cy0+20,11,26,"#7a4a28");
+  R(g,cx0+19,cy0+33,2,2,"#ffd166");
+  R(g,cx0+32,cy0+12,18,16,"#5d3a1f");R(g,cx0+34,cy0+14,14,12,"#ffe9a8");
+  R(g,cx0+40,cy0+14,2,12,"#5d3a1f");R(g,cx0+34,cy0+19,14,2,"#5d3a1f");
+  R(g,cx0+35,cy0+15,4,3,"#fff7d6");
+  /* flores na janela */
+  for(let i=0;i<7;i++)R(g,cx0+33+i*2.4,cy0+29,2,2,["#ff5d8f","#ff8fb5","#ffd60a"][i%3]);
+  camadaFundo=c;
+}
+
+/* ---------------- camada da frente: grama, flores, toalha, comidas ---------------- */
+function montarFrente(){
+  const[c,g]=novoCanvas(W,H),r=rng(97),topo=Math.round(H*0.58);
+  R(g,0,topo+14,W,H-topo-14,"#57b368");
+  elipse(g,W/2,topo+16,W*0.72,18,"#63c174");
+  R(g,0,topo+14,W,4,"#86d492");
+  /* manchas de luz/sombra (dither leve) */
+  for(let i=0;i<26;i++){const x=r()*W,y=topo+22+r()*(H-topo-30);
+    elipse(g,x,y,10+r()*16,3+r()*3,i%2?"rgba(255,255,190,.16)":"rgba(30,90,45,.14)")}
+  /* textura da grama: tufos de 1-2px */
+  for(let i=0;i<1500;i++){const x=r()*W,y=topo+16+r()*(H-topo-18);
+    R(g,x,y,1,r()<0.4?3:2,["#47995a","#74cc82","#93dd9c","#3f8a4f"][(r()*4)|0])}
+  /* jardim de flores nas bordas */
+  const flor=(x,y,cor)=>{R(g,x,y+2,1,3,"#3f8a4f");R(g,x-1,y,3,3,cor);R(g,x,y+1,1,1,"#fff3b0")};
+  const cores=["#ff5d8f","#ff8fb5","#ffffff","#ffd60a","#c77dff","#ff7d5d"];
+  for(let i=0;i<70;i++){
+    const lado=r()<0.5,x=lado?r()*30:W-30+r()*30,y=topo+30+r()*(H-topo-44);
+    flor(x,y,cores[(r()*cores.length)|0]);
+  }
+  for(let i=0;i<26;i++)flor(36+r()*(W-72),topo+22+r()*16,cores[(r()*cores.length)|0]);
+
+  /* ---- toalha xadrez com perspectiva leve (fileiras alargando) ---- */
+  const ty=Math.round(H*0.80),linhas=5;
+  for(let linha=0;linha<linhas;linha++){
+    const y=ty+linha*10,recuo=(linhas-1-linha)*4,larg=W-16-recuo*2,cel=larg/12;
+    for(let x=0;x<12;x++)
+      R(g,8+recuo+x*cel,y,Math.ceil(cel),10,(x+linha)%2?"#ffffff":"#ff5d73");
+  }
+  R(g,8,ty,W-16,2,"#e56b8c");R(g,8,ty+linhas*10-2,W-16,2,"#e56b8c");
+  /* franjinhas */
+  for(let x=10;x<W-10;x+=6)R(g,x,ty+linhas*10,2,3,"#ffd3e2");
+
+  /* ---- comidas do piquenique ---- */
+  const by=ty-2;
+  /* cesta */
+  elipse(g,W/2,by+8,17,3,"rgba(120,40,60,.25)");
+  R(g,W/2-14,by-10,28,16,"#b07d4f");
+  for(let y=0;y<16;y+=4)R(g,W/2-14,by-10+y,28,1,"#8a5a33");
+  R(g,W/2-15,by-13,30,4,"#8a5a33");R(g,W/2-3,by-19,6,7,"#8a5a33");
+  R(g,W/2-10,by-17,6,5,"#ff4d4d");R(g,W/2+4,by-17,6,5,"#ff9f1c");R(g,W/2-2,by-18,5,5,"#ffd60a");
+  /* cupcakes com granulado */
+  const cup=(x,y,cor)=>{R(g,x,y,12,8,"#c98a5a");R(g,x+2,y,1,8,"#a96f42");R(g,x+6,y,1,8,"#a96f42");
+    elipse(g,x+6,y-2,8,5,cor);R(g,x+4,y-8,4,3,"#ff4d4d");
+    R(g,x+1,y-3,2,2,"#ff4d7e");R(g,x+6,y-1,2,2,"#2ec4b6");R(g,x+9,y-4,2,2,"#ffd60a")};
+  cup(20,ty+8,"#fff1f6");cup(W-34,ty+8,"#ffe3ec");cup(W/2-6,ty+24,"#fff1f6");
+  /* jarra de suco + copos */
+  R(g,W-24,ty-16,10,18,"#ffb703");R(g,W-24,ty-16,3,18,"#ffd166");
+  R(g,W-21,ty-21,2,6,"#ff4d7e");R(g,W-27,ty-10,3,6,"#e08900");
+  R(g,14,ty-12,7,12,"#ffcf5c");R(g,14,ty-12,7,2,"#ffffff");
+  /* sanduíches + frutas */
+  const sand=(x,y)=>{R(g,x,y,16,4,"#ffe5b4");R(g,x,y+4,16,2,"#58b368");R(g,x,y+6,16,3,"#f2c98a")};
+  sand(34,ty+26);sand(W-52,ty+26);
+  elipse(g,52,ty+14,5,5,"#ff4d4d");R(g,52,ty+7,2,3,"#3f8a4f");
+  elipse(g,W-56,ty+14,5,5,"#ff9f1c");R(g,W-56,ty+7,2,3,"#3f8a4f");
+  camadaFrente=c;
+}
+
+/* ---------------- responsivo: escala inteira ---------------- */
+function ajustar(){
+  const vw=innerWidth,vh=innerHeight;
+  H=Math.max(280,Math.min(430,Math.round(W*vh/vw)));
+  escala=Math.max(1,Math.floor(Math.min(vw/W,vh/H)));
+  canvas.width=W*escala;canvas.height=H*escala;
+  canvas.style.width=(W*escala)+"px";canvas.style.height=(H*escala)+"px";
+  ctx.imageSmoothingEnabled=false;
+  montarFundo();montarFrente();
+}
+new ResizeObserver(ajustar).observe(document.body);
+addEventListener("orientationchange",ajustar);
+
+/* ---------------- partículas com pool fixo (sem alocar por frame) ---------------- */
+const petalas=Array.from({length:CONFIG.petalasMax},(_,i)=>({
+  x:(i*47)%W,y:(i*83)%420,v:5+(i%5)*2,fase:i*0.9,
+  cor:["#ffd60a","#fff3b0","#ffb3c6","#ffffff"][i%4]}));
+const fumaca=Array.from({length:7},(_,i)=>({p:i/7}));
+
+/* ---------------- animação: delta time + pausa inteligente ---------------- */
+let rodando=true,visivel=true,ultimo=0,tempo=0,acumulador=0,frames=0;
+const botao=document.getElementById("pausa");
+botao.addEventListener("click",()=>{rodando=!rodando;
+  botao.textContent=rodando?"Pausar":"Continuar";
+  botao.setAttribute("aria-pressed",String(!rodando))});
+document.addEventListener("visibilitychange",()=>{visivel=!document.hidden});
+new IntersectionObserver(e=>{visivel=e[0].isIntersecting&&!document.hidden}).observe(canvas);
+
+function desenhar(t){
+  ctx.setTransform(escala,0,0,escala,0,0);
+  ctx.imageSmoothingEnabled=false;
+  /* parallax leve: câmera balança ±2px; fundo move menos que a frente */
+  const cam=reduzMovimento?0:Math.round(Math.sin(t*0.35)*2);
+  ctx.drawImage(camadaFundo,-cam,0);
+  /* raios do sol girando devagar */
+  const sx=W-30-cam,sy=42;
+  ctx.fillStyle="#ffd166";
+  for(let i=0;i<8;i++){const a=t*0.25+i*Math.PI/4;
+    ctx.fillRect(Math.round(sx+Math.cos(a)*18)-1,Math.round(sy+Math.sin(a)*18)-1,3,3);
+    ctx.fillRect(Math.round(sx+Math.cos(a)*23)-1,Math.round(sy+Math.sin(a)*23)-1,2,2);}
+  /* nuvens em duas velocidades (parallax) */
+  if(!reduzMovimento){
+    const n1=Math.round(((t*5)%(W+70))-70),n2=Math.round(W-((t*2.5)%(W+70)));
+    ctx.drawImage(sprites.nuvem,n1-cam,18);
+    ctx.drawImage(sprites.nuvem,n2,58);
+    ctx.drawImage(sprites.nuvem,Math.round(((t*3.5+90)%(W+70))-70),96);
+  }else{
+    ctx.drawImage(sprites.nuvem,14,20);ctx.drawImage(sprites.nuvem,W-70,60);
+  }
+  /* fumaça da chaminé */
+  const chX=W-72+36-cam,chY=Math.round(H*0.58)-40-38;
+  for(const f of fumaca){
+    const p=(f.p+(reduzMovimento?0:t*0.07))%1;
+    ctx.fillStyle=`rgba(255,255,255,${0.75-p*0.6})`;
+    const s=3+Math.round(p*6);
+    ctx.fillRect(Math.round(chX+p*10),Math.round(chY-p*26),s,Math.max(2,s-2));
+  }
+  ctx.drawImage(camadaFrente,cam,0);
+  /* borboletas voando sobre as flores */
+  const borbs=[[sprites.bA,sprites.bB,0],[sprites.cA,sprites.cB,2.4],[sprites.dA,sprites.dB,4.4]];
+  borbs.forEach(([a,b,fase],i)=>{
+    const bx=W/2+Math.sin(t*0.42+fase)*(W*0.38);
+    const by=H*0.52+Math.sin(t*1.25+fase*2)*15+i*16;
+    ctx.drawImage((Math.floor(t*9+fase*5)%2)?a:b,Math.round(bx),Math.round(by));
+  });
+  /* pétalas caindo do ipê */
+  if(!reduzMovimento)for(const p of petalas){
+    ctx.fillStyle=p.cor;
+    ctx.fillRect(Math.round(p.x+Math.sin(t*1.4+p.fase)*4),Math.round(p.y%H),2,2);
+  }
+  frames++;
+}
+function loop(agora){
+  requestAnimationFrame(loop);
+  if(!rodando||!visivel){ultimo=agora;return}
+  const dt=Math.min((agora-ultimo)/1000,0.05);
+  ultimo=agora;acumulador+=dt;
+  if(acumulador<1/CONFIG.fpsMaximo)return;
+  tempo+=acumulador*(reduzMovimento?0.2:1);
+  if(!reduzMovimento)for(const p of petalas){
+    p.y+=p.v*acumulador;if(p.y>H+6){p.y=H*0.30;p.x=4+Math.random()*70}}
+  acumulador=0;desenhar(tempo);
+}
+montarSprites();ajustar();desenhar(0);requestAnimationFrame(loop);
+window.__modelo={desenhar:(t)=>desenhar(t),estado:()=>({tempo,frames,W,H,escala,rodando,visivel})};
+</script>
+</body>
+</html>
