@@ -3,218 +3,381 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Modelo Personagem Pixel-Plush — trio sentado</title>
+<title>Modelo Personagem 2D Pixel-Plush — trio sentado</title>
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a3e}
+  html,body{margin:0;height:100%;overflow:hidden;background:#241733}
   body{min-height:100dvh;display:grid;place-items:center;font-family:system-ui,sans-serif;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#bfe8ff}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#aee3ff}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   button{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border:0;border-radius:999px;
-    padding:10px 16px;font-size:15px;background:rgba(30,15,50,.78);color:#fff;cursor:pointer}
+    padding:10px 16px;font-size:15px;background:rgba(35,18,55,.82);color:#fff;cursor:pointer}
   button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
 </style>
 </head>
 <body>
-<canvas id="cena" role="img" aria-label="Trio pixel-plush sentado: gatinho pequeno, personagem de capuz com rabinho e gatinha de laço, piscando"></canvas>
-<p class="sr-only">Modelo reutilizável de personagens pixel-plush sentados, nítido e leve no celular.</p>
+<canvas id="cena" role="img" aria-label="Trio genérico pixel-plush sentado: gatinho cinza, personagem de capuz roxo e gatinha branca de laço rosa, piscando num piquenique"></canvas>
+<p class="sr-only">Modelo reutilizável de personagem 2D pixelado estilo pelúcia, nítido e leve no celular.</p>
 <button id="pausa" type="button" aria-pressed="false">Pausar</button>
 <script>
 "use strict";
-/* ================================================================
-   MODELO PERSONAGEM PIXEL-PLUSH (genérico, sem copiar franquias)
-   Trio sentado: gatinho pequeno | capuz com rabinho | gatinha de laço
-   Técnicas testáveis:
-   - sprite em cache por estado (olhos abertos/fechados): piscar = trocar imagem
-   - contorno seletivo + rampa de 3 tons + pontinhos de pelo (seed fixa)
-   - costura tracejada (barriga/orelhas/patas) = leitura "pelúcia"
-   - olhos finos e pequenos + cílios de 1px + bochecha suave
-   - sombra de contato elíptica sob cada personagem
-   - escala inteira + image-rendering:pixelated (sem borrão)
-   - delta time com teto, ~30fps, pausa em aba oculta/fora da tela
-   - prefers-reduced-motion respeitado
-   ================================================================ */
-const CONFIG={larguraLogica:180,fpsMaximo:30,velocidade:1};
+/* =====================================================================
+   MODELO PERSONAGEM 2D PIXEL-PLUSH v2 (personagens genéricos originais)
+   Melhorias sobre a v1, vindas das técnicas dos criadores/programadores:
+   - personagens maiores na tela, proporção 2-2,5 cabeças sentado
+   - luz fixa topo-esquerda + anti-pillow-shading (sombra acumula à direita)
+   - sel-out: contorno na cor escura do material, mais claro no lado da luz
+   - rampa de 4-5 tons por material com hue shifting (sombra fria, luz quente)
+   - pelo em clusters/tufos nas bordas, sem ruído de pontinhos no rosto
+   - olho amêndoa fino com flick de cílio, íris sob o cílio, brilho 2px,
+     pálpebra inferior em tom-sombra, olhar desloca a íris 1px
+   - bochecha em cluster orgânico + hatch diagonal
+   - laço com nó, loops pinçados, verso da fita e caudas com notch V
+   - costura tracejada, barriga oval, sombra de contato em 2 camadas
+   - relógios separados: respiração x piscar (jitter + piscada dupla rara)
+   - follow-through: laço/rabo atrasam em relação ao corpo
+   - squash de respiração ancorado na base (pés plantados)
+   - sprites/fundo em cache, escala inteira, delta time com teto,
+     pausa em aba oculta/fora da tela, prefers-reduced-motion
+   ===================================================================== */
+const CONFIG={larguraLogica:192,fpsMaximo:30,velocidade:1};
 const reduzMovimento=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas=document.getElementById("cena");
 const ctx=canvas.getContext("2d",{alpha:false});
 ctx.imageSmoothingEnabled=false;
-let W=CONFIG.larguraLogica,H=360,escala=1,fundo=null;
-const sprites={};
+let W=CONFIG.larguraLogica,H=352,escala=1,fundo=null;
+const S={};
 
-/* RNG com seed: pelo/flores iguais a cada resize (cache estável) */
+/* ---------- utilidades pixel (sem anti-alias) ---------- */
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function novoCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;
   const g=c.getContext("2d");g.imageSmoothingEnabled=false;return[c,g]}
 const R=(g,x,y,w,h,cor)=>{g.fillStyle=cor;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
-/* elipse pixel por faixas horizontais (sem anti-alias) */
 function elipse(g,cx,cy,rx,ry,cor){g.fillStyle=cor;
-  for(let y=-ry;y<=ry;y++){const w=Math.floor(rx*Math.sqrt(1-(y*y)/(ry*ry)));
+  for(let y=-ry;y<=ry;y++){const w=Math.floor(rx*Math.sqrt(Math.max(0,1-(y*y)/(ry*ry))));
     g.fillRect(cx-w,cy+y,w*2+1,1)}}
-/* forma com contorno: desenha maior na cor do contorno, menor por cima */
-function forma(g,cx,cy,rx,ry,cor,contorno){elipse(g,cx,cy,rx+1,ry+1,contorno);elipse(g,cx,cy,rx,ry,cor)}
+/* recorta uma elipse só onde já há desenho (sombra/luz dentro da forma) */
+function elipseDentro(g,cx,cy,rx,ry,cor){g.save();g.globalCompositeOperation="source-atop";
+  elipse(g,cx,cy,rx,ry,cor);g.restore()}
+/* forma com sel-out: contorno escuro embaixo-direita, claro no topo-esquerda */
+function forma(g,cx,cy,rx,ry,cor,contorno,contornoLuz){
+  elipse(g,cx,cy,rx+1,ry+1,contorno);
+  if(contornoLuz){g.save();g.globalCompositeOperation="source-atop";
+    elipse(g,cx-rx*0.45,cy-ry*0.55,rx*0.85,ry*0.7,contornoLuz);g.restore()}
+  elipse(g,cx,cy,rx,ry,cor);
+}
+/* luz topo-esquerda + sombra baixo-direita dentro da forma (anti-pillow) */
+function volume(g,cx,cy,rx,ry,luz,sombra,sombraForte){
+  g.save();g.globalAlpha=0.5;
+  elipseDentro(g,cx+rx*0.62,cy+ry*0.5,rx*0.62,ry*0.72,sombra);
+  g.globalAlpha=0.38;
+  elipseDentro(g,cx+rx*0.82,cy+ry*0.68,rx*0.38,ry*0.42,sombraForte);
+  g.globalAlpha=0.75;
+  elipseDentro(g,cx-rx*0.45,cy-ry*0.55,rx*0.5,ry*0.45,luz);
+  g.restore();
+}
 function triangulo(g,x,y,w,h,cor){g.fillStyle=cor;
   for(let i=0;i<h;i++){const t=i/(h-1||1);const ww=Math.max(1,Math.round(w*t));
     g.fillRect(Math.round(x+(w-ww)/2),y+i,ww,1)}}
-/* pontinhos de pelo dentro de uma elipse */
-function pelo(g,cx,cy,rx,ry,cor,seed,n){const r=rng(seed);g.fillStyle=cor;
-  for(let i=0;i<n;i++){const a=r()*6.283,d=Math.sqrt(r());
-    g.fillRect(Math.round(cx+Math.cos(a)*rx*d),Math.round(cy+Math.sin(a)*ry*d),1,1)}}
-/* costura tracejada vertical/horizontal */
-function costuraV(g,x,y0,y1,cor){for(let y=y0;y<y1;y+=3)R(g,x,y,1,2,cor)}
-function costuraH(g,x0,x1,y,cor){for(let x=x0;x<x1;x+=3)R(g,x,y,2,1,cor)}
-/* olho fino: 2x4 aberto com brilho; fechado = linha curva de 1px. Cílio fino fora. */
-function olho(g,x,y,aberto,contorno,lado){
-  if(aberto){R(g,x,y,2,4,contorno);R(g,x,y,1,1,"#ffffff");
-    R(g,x+(lado<0?-2:2),y-1,2,1,contorno);          /* cílio */
-    R(g,x+(lado<0?-2:3),y+1,1,1,contorno);}
-  else{R(g,x-1,y+2,4,1,contorno);R(g,x,y+3,2,1,contorno);
-    R(g,x+(lado<0?-2:3),y+1,1,1,contorno);}          /* cílio no fechar */
+/* cápsula: linha grossa com pontas redondas (braço/rabo/membro tubo) */
+function capsula(g,x0,y0,x1,y1,r,cor){
+  const passos=Math.max(2,Math.ceil(Math.hypot(x1-x0,y1-y0)));
+  for(let i=0;i<=passos;i++){const t=i/passos;
+    elipse(g,Math.round(x0+(x1-x0)*t),Math.round(y0+(y1-y0)*t),r,r,cor)}}
+/* clusters de pelo: traços curtos 2-3px só nas zonas de sombra/luz da borda */
+function clusters(g,cx,cy,rx,ry,cor,seed,n,lado){
+  const r=rng(seed);g.fillStyle=cor;
+  for(let i=0;i<n;i++){
+    const a=(lado>0? -0.4+r()*1.7 : Math.PI-1.3+r()*1.7); /* arco do lado certo */
+    const d=0.72+r()*0.24;
+    const x=Math.round(cx+Math.cos(a)*rx*d),y=Math.round(cy+Math.sin(a)*ry*d);
+    g.fillRect(x,y,2+(r()<0.4?1:0),1);
+    if(r()<0.55)g.fillRect(x+(lado>0?1:-1),y+1,2,1);
+  }
 }
-function bochecha(g,x,y,cor){R(g,x,y,4,2,cor);R(g,x+1,y+2,2,1,cor)}
+/* tufos de pelo na bochecha (notches na silhueta) */
+function tufos(g,x,y,cor,lado){
+  for(let i=0;i<3;i++){const yy=y+i*4;
+    R(g,x,yy,3,2,cor);R(g,x+(lado>0?2:-1),yy+2,2,1,cor)}
+}
+function costuraV(g,x,y0,y1,cor){for(let y=y0;y<y1;y+=4)R(g,x,y,1,2,cor)}
+function costuraH(g,x0,x1,y,cor){for(let x=x0;x<x1;x+=4)R(g,x,y,2,1,cor)}
+function costuraArco(g,cx,cy,rx,ry,cor){
+  for(let a=0.25;a<Math.PI-0.2;a+=0.34)
+    R(g,cx+Math.cos(a)*rx,cy+Math.sin(a)*ry,2,1,cor);
+}
+/* olho amêndoa fino: cílio com flick, íris sob o cílio, brilho, pálpebra */
+function olho(g,x,y,estado,cor,lado){
+  if(estado==="fechado"){
+    R(g,x-2,y+3,7,1,cor);R(g,x-1,y+4,5,1,cor);
+    R(g,x+(lado<0?-3:5),y+2,2,1,cor);              /* flick do cílio */
+    return;
+  }
+  const dx=estado==="olhar"?(lado<0?-1:1):0;
+  R(g,x-1,y,5,6,"#fff8fb");                          /* branco do olho amêndoa */
+  R(g,x-1,y+5,5,1,"rgba(120,80,110,.25)");
+  R(g,x-1,y-1,5,1,cor);                              /* arco fino do cílio */
+  R(g,x+(lado<0?-3:5),y-1,2,1,cor);                  /* flick externo */
+  R(g,x+dx,y,3,6,cor);                               /* íris oval */
+  R(g,x+dx,y+1,1,2,"#ffffff");                       /* brilho principal */
+  R(g,x+2+dx,y+4,1,1,"rgba(255,255,255,.85)");       /* brilho menor */
+  R(g,x,y+6,3,1,"rgba(120,80,110,.35)");             /* pálpebra inferior */
+}
+/* bochecha em cluster orgânico + hatch */
+function bochecha(g,x,y,cor,corForte){
+  R(g,x,y,6,2,cor);R(g,x+1,y+2,4,1,cor);R(g,x+2,y-1,3,1,cor);
+  R(g,x+1,y,2,1,corForte);R(g,x+4,y+1,2,1,corForte);
+}
 
-/* ---------------- gatinho pequeno (sentado como gato normal) ---------------- */
-function gatinho(aberto){
-  const[c,g]=novoCanvas(46,52),O="#3a2f3f",base="#cfc8d8",sombra="#a89db5",luz="#efeaf4";
-  /* rabo enrolado ao lado */
-  elipse(g,38,44,7,4,O);elipse(g,38,43,6,3,sombra);R(g,41,38,3,5,sombra);R(g,41,37,3,2,base);
-  /* corpo sentado */
-  forma(g,21,40,13,10,base,O);elipse(g,21,42,8,7,luz);
-  costuraV(g,21,36,48,sombra);
-  /* patinhas da frente */
-  forma(g,15,49,4,2,base,O);forma(g,27,49,4,2,base,O);
-  costuraH(g,13,18,48,sombra);costuraH(g,25,30,48,sombra);
-  /* orelhas */
-  triangulo(g,6,2,10,11,O);triangulo(g,7,4,8,9,base);triangulo(g,9,6,4,5,"#f2a7bb");
-  triangulo(g,26,2,10,11,O);triangulo(g,27,4,8,9,base);triangulo(g,29,6,4,5,"#f2a7bb");
-  /* cabeça */
-  forma(g,21,20,15,12,base,O);elipse(g,16,15,7,5,luz);
-  /* listrinhas de tabby */
-  R(g,17,9,2,4,sombra);R(g,21,8,2,4,sombra);R(g,25,9,2,4,sombra);
-  pelo(g,21,20,13,10,sombra,11,26);
-  olho(g,13,19,aberto,O,-1);olho(g,27,19,aberto,O,1);
-  bochecha(g,8,24,"#f6c3d0");bochecha(g,30,24,"#f6c3d0");
-  R(g,20,24,3,2,"#e56b8c");                          /* focinho */
-  R(g,18,27,3,1,O);R(g,22,27,3,1,O);                 /* boquinha ω */
-  /* bigodes finos */
-  R(g,2,23,6,1,"#8d8299");R(g,3,26,5,1,"#8d8299");
-  R(g,34,23,6,1,"#8d8299");R(g,34,26,5,1,"#8d8299");
+/* ================= gatinho cinza (sentado como gato) ================= */
+function gatinho(estado){
+  const[c,g]=novoCanvas(54,66);
+  const O="#38304a",OL="#5a5170",base="#d8d2e2",luz="#f4f0fa",sombra="#b3a9c4",forte="#8f83a6";
+  /* corpo sentado: base triangular larga */
+  forma(g,26,50,16,13,base,O,OL);volume(g,26,50,16,13,luz,sombra,forte);
+  elipse(g,26,53,9,9,luz);                            /* barriga oval */
+  elipseDentro(g,31,56,7,7,sombra);
+  costuraArco(g,26,53,9,9,forte);
+  clusters(g,26,50,15,12,forte,101,16,1);
+  clusters(g,26,50,15,12,luz,102,10,-1);
+  /* patas da frente plantadas */
+  forma(g,18,62,5,3,base,O,OL);forma(g,34,62,5,3,base,O,OL);
+  R(g,18,60,1,3,forte);R(g,34,60,1,3,forte);          /* dedinhos */
+  /* orelhas com interno rosa e aro */
+  triangulo(g,7,1,13,15,O);triangulo(g,8,3,11,13,base);triangulo(g,11,6,5,7,"#f6b8c8");
+  triangulo(g,34,1,13,15,O);triangulo(g,35,3,11,13,base);triangulo(g,38,6,5,7,"#f6b8c8");
+  R(g,10,4,3,3,luz);R(g,37,4,3,3,luz);
+  /* cabeça larga, olhos no terço inferior */
+  forma(g,26,25,18,15,base,O,OL);volume(g,26,25,18,15,luz,sombra,forte);
+  tufos(g,6,30,base,-1);tufos(g,45,30,base,1);
+  /* listras tabby em cluster */
+  R(g,20,11,2,5,sombra);R(g,25,10,2,6,sombra);R(g,30,11,2,5,sombra);
+  R(g,12,17,4,2,sombra);R(g,37,17,4,2,sombra);
+  clusters(g,26,25,17,14,forte,103,14,1);
+  olho(g,16,25,estado,O,-1);olho(g,33,25,estado,O,1);
+  bochecha(g,9,31,"#f8c9d6","#f2a7bb");bochecha(g,38,31,"#f8c9d6","#f2a7bb");
+  R(g,25,31,3,2,"#e56b8c");R(g,26,32,1,1,"#ff9ebb");   /* focinho com brilho */
+  R(g,22,34,3,1,O);R(g,23,35,2,1,O);R(g,27,35,2,1,O);R(g,28,34,3,1,O);                  /* boquinha ω */
+  R(g,1,29,7,1,"#9a8fae");R(g,2,32,6,1,"#9a8fae");    /* bigodes */
+  R(g,46,29,7,1,"#9a8fae");R(g,46,32,6,1,"#9a8fae");
   return c;
 }
-/* ---------------- capuz com rabinho (genérico) ---------------- */
-function capuz(aberto){
-  const[c,g]=novoCanvas(60,66),O="#241a30",cap="#4a3566",capS="#37264d",capL="#62488a",
-        pele="#ffe6d6",peleS="#f2c9ae",roupa="#5b4178";
-  /* rabinho fino com ponta de pá (atrás do corpo) */
-  R(g,50,52,7,3,capS);R(g,55,44,3,10,capS);R(g,53,38,7,6,cap);R(g,55,36,3,3,cap);
-  R(g,54,40,2,2,capL);
+function raboGatinho(){
+  const[c,g]=novoCanvas(22,18),O="#38304a",base="#c9c0d8",sombra="#a396b8",luz="#efeaf6";
+  capsula(g,3,14,13,14,4,O);capsula(g,3,13,13,13,3,base);
+  capsula(g,14,13,17,6,4,O);capsula(g,14,12,17,5,3,base);
+  R(g,15,3,5,4,luz);R(g,15,3,5,1,"#38304a");
+  R(g,8,10,2,4,sombra);R(g,12,10,2,4,sombra);         /* anéis do rabo */
+  return c;
+}
+
+/* ================= capuz roxo genérico ================= */
+function capuz(estado){
+  const[c,g]=novoCanvas(66,80);
+  const O="#221631",OL="#4a3566",cap="#5b4178",capL="#7d5da3",capS="#42305c",capF="#2f2145",
+        pele="#ffe7d4",peleL="#fff4e8",peleS="#f0c3a2",roupa="#6b4d8f";
   /* corpo sentado: roupa larga, base firme */
-  forma(g,28,54,17,11,roupa,O);elipse(g,28,56,10,8,capS);
-  costuraV(g,28,48,63,capL);
-  forma(g,17,63,6,2,cap,O);forma(g,39,63,6,2,cap,O); /* pezinhos */
-  costuraH(g,13,21,62,capL);costuraH(g,35,43,62,capL);
-  /* bracinhos */
-  elipse(g,13,50,4,7,O);elipse(g,13,50,3,6,roupa);
-  elipse(g,43,50,4,7,O);elipse(g,43,50,3,6,roupa);
-  R(g,9,56,4,3,pele);R(g,43,56,4,3,pele);
-  /* capuz: pontinhas macias viradas */
-  triangulo(g,8,0,11,13,O);triangulo(g,9,2,9,11,cap);R(g,11,3,3,4,capL);
-  triangulo(g,37,0,11,13,O);triangulo(g,38,2,9,11,cap);R(g,42,3,3,4,capL);
-  forma(g,28,24,19,17,cap,O);elipse(g,21,14,9,6,capL);
-  pelo(g,28,16,16,8,capS,23,30);
+  forma(g,32,64,20,14,roupa,O,OL);volume(g,32,64,20,14,capL,capS,capF);
+  elipse(g,32,67,11,9,capS);costuraArco(g,32,67,11,9,capL);
+  clusters(g,32,64,19,13,capF,201,16,1);
+  /* bracinhos tubo com mãozinha */
+  capsula(g,15,56,12,68,5,O);capsula(g,15,56,12,68,4,roupa);
+  capsula(g,49,56,52,68,5,O);capsula(g,49,56,52,68,4,roupa);
+  elipse(g,12,70,4,3,pele);elipse(g,52,70,4,3,pele);
+  /* pezinhos virados pra dentro */
+  forma(g,20,76,7,3,cap,O,OL);forma(g,44,76,7,3,cap,O,OL);
+  R(g,17,74,4,2,capL);R(g,41,74,4,2,capL);
+  /* capuz com pontinhas macias */
+  triangulo(g,9,0,14,17,O);triangulo(g,10,2,12,15,cap);triangulo(g,13,5,5,8,capS);
+  triangulo(g,43,0,14,17,O);triangulo(g,44,2,12,15,cap);triangulo(g,47,5,5,8,capS);
+  R(g,12,3,3,5,capL);R(g,46,3,3,5,capL);
+  forma(g,32,30,22,20,cap,O,OL);volume(g,32,30,22,20,capL,capS,capF);
+  clusters(g,32,24,20,14,capF,202,20,1);
+  clusters(g,32,24,20,14,capL,203,12,-1);
   /* rosto */
-  forma(g,28,27,14,12,pele,capS);elipse(g,23,22,6,4,"#fff2e6");
-  pelo(g,28,27,12,10,peleS,29,14);
-  /* franjinha sob o capuz */
-  R(g,17,17,22,3,capS);R(g,19,20,4,2,capS);R(g,26,20,4,2,capS);R(g,33,20,4,2,capS);
-  olho(g,20,26,aberto,O,-1);olho(g,34,26,aberto,O,1);
-  bochecha(g,15,31,"#e8b7c9");bochecha(g,37,31,"#e8b7c9"); /* malva, não rosa-choque */
-  /* sorriso travesso pequeno */
-  R(g,25,33,6,1,O);R(g,30,32,2,1,O);R(g,27,34,2,1,"#ffffff");
-  /* pingente de estrela (identidade própria, sem caveira) */
-  R(g,27,43,3,3,"#ffd166");R(g,28,42,1,5,"#ffd166");R(g,26,44,5,1,"#ffd166");
+  forma(g,32,34,16,14,pele,capS,capL);
+  g.save();g.globalAlpha=0.45;elipseDentro(g,41,41,8,7,peleS);g.restore();elipseDentro(g,25,27,8,6,peleL);
+  /* franjinha em tufos sob o capuz */
+  R(g,19,21,26,3,capF);
+  R(g,20,24,5,2,capF);R(g,27,24,6,3,capF);R(g,35,24,5,2,capF);R(g,42,24,3,2,capF);
+  R(g,20,21,10,1,capL);
+  olho(g,23,33,estado,O,-1);olho(g,38,33,estado,O,1);
+  bochecha(g,17,39,"#eec3d2","#df9db8");bochecha(g,41,39,"#eec3d2","#df9db8");
+  /* sorriso travesso pequeno com dentinho */
+  R(g,28,42,8,1,O);R(g,35,41,2,1,O);R(g,31,43,2,2,"#ffffff");
+  /* pingente estrela dourada */
+  R(g,31,53,3,3,"#ffd166");R(g,32,51,1,7,"#ffd166");R(g,29,54,7,1,"#ffd166");
+  R(g,31,53,1,1,"#fff3b0");
   return c;
 }
-/* ---------------- gatinha de laço (genérica) ---------------- */
-function gatinha(aberto){
-  const[c,g]=novoCanvas(60,66),O="#3a2a35",base="#ffffff",sombra="#e8d9e2",luz="#ffffff",
-        vestido="#ff9ebb",vestS="#f2789f",laco="#ff5d8f";
-  /* rabinho branco enrolado */
-  elipse(g,52,58,7,4,O);elipse(g,52,57,6,3,sombra);R(g,55,51,3,6,base);R(g,55,50,3,2,laco);
-  /* vestido sentado (saia larga) */
-  forma(g,28,54,18,11,vestido,O);elipse(g,28,58,13,7,vestS);
-  costuraH(g,14,42,60,"#ffd3e2");costuraV(g,28,47,62,"#ffd3e2");
-  forma(g,17,63,6,2,base,O);forma(g,39,63,6,2,base,O);
-  costuraH(g,13,21,62,sombra);costuraH(g,35,43,62,sombra);
-  /* bracinhos */
-  elipse(g,11,50,4,7,O);elipse(g,11,50,3,6,base);
-  elipse(g,45,50,4,7,O);elipse(g,45,50,3,6,base);
-  /* orelhas */
-  triangulo(g,9,2,12,14,O);triangulo(g,10,4,10,12,base);triangulo(g,13,7,4,6,"#ffc2d4");
-  triangulo(g,35,2,12,14,O);triangulo(g,36,4,10,12,base);triangulo(g,39,7,4,6,"#ffc2d4");
-  /* cabeça larga de pelúcia */
-  forma(g,28,25,19,15,base,O);elipse(g,21,17,8,5,luz);
-  pelo(g,28,25,16,12,sombra,37,24);
-  /* laço pequeno na orelha direita */
-  elipse(g,40,10,5,4,O);elipse(g,40,10,4,3,laco);
-  elipse(g,50,10,5,4,O);elipse(g,50,10,4,3,laco);
-  R(g,43,7,4,6,"#d6336c");R(g,44,8,2,2,"#ff8fb5");
-  olho(g,20,25,aberto,O,-1);olho(g,34,25,aberto,O,1);
-  bochecha(g,13,30,"#ffb3c6");bochecha(g,39,30,"#ffb3c6");
-  R(g,27,29,3,2,"#f2c14e");                          /* narizinho amarelo */
-  R(g,25,32,3,1,O);R(g,29,32,3,1,O);                 /* boquinha própria */
-  R(g,3,27,7,1,"#c9b3c0");R(g,4,30,6,1,"#c9b3c0");   /* bigodes */
-  R(g,46,27,7,1,"#c9b3c0");R(g,46,30,6,1,"#c9b3c0");
+function raboCapuz(){
+  const[c,g]=novoCanvas(24,30),O="#221631",cap="#5b4178",capL="#7d5da3",capS="#42305c";
+  capsula(g,4,26,14,24,3,O);capsula(g,4,25,14,23,2,capS);
+  capsula(g,15,23,17,13,3,O);capsula(g,15,22,17,12,2,cap);
+  /* ponta de pá com brilho */
+  elipse(g,17,8,6,7,O);elipse(g,17,8,5,6,cap);
+  elipseDentro(g,20,11,4,4,capS);R(g,14,4,3,3,capL);
   return c;
-}
-function borboleta(aberta,cor){const[c,g]=novoCanvas(16,12),l=aberta?6:3;
-  elipse(g,8-l+1,4,l,3,cor);elipse(g,8+l-1,4,l,3,cor);
-  elipse(g,8-l+2,9,Math.max(2,l-2),2,cor);elipse(g,8+l-2,9,Math.max(2,l-2),2,cor);
-  R(g,7,2,2,9,"#2b2135");return c}
-function montarSprites(){
-  sprites.bA=borboleta(true,"#ff8fb5");sprites.bB=borboleta(false,"#ff8fb5");
-  sprites.cA=borboleta(true,"#7cc7ff");sprites.cB=borboleta(false,"#7cc7ff");
-  sprites.gatinhoAberto=gatinho(true);  sprites.gatinhoFechado=gatinho(false);
-  sprites.capuzAberto=capuz(true);      sprites.capuzFechado=capuz(false);
-  sprites.gatinhaAberto=gatinha(true);  sprites.gatinhaFechado=gatinha(false);
 }
 
-/* ---------------- fundo simples em cache (foco nos personagens) ---------------- */
+/* ================= gatinha branca de laço (genérica) ================= */
+function gatinha(estado){
+  const[c,g]=novoCanvas(66,80);
+  const O="#3d2b3a",OL="#6e5566",base="#ffffff",luz="#ffffff",sombra="#ecdde6",forte="#cdb2c4",
+        vestido="#ffa8c5",vestL="#ffc9da",vestS="#f27fa5",vestF="#d95d8c";
+  /* vestido sentado: saia larga com dobra e renda */
+  forma(g,32,64,21,14,vestido,O,OL);volume(g,32,64,21,14,vestL,vestS,vestF);
+  elipse(g,32,68,13,9,vestS);
+  for(let x=14;x<=50;x+=6)R(g,x,72,3,2,"#ffe3ee");    /* renda da barra */
+  costuraArco(g,32,68,13,9,"#ffd3e2");
+  R(g,24,56,2,10,vestF);R(g,40,56,2,10,vestF);        /* dobras */
+  clusters(g,32,64,20,13,vestF,301,12,1);
+  /* bracinhos brancos */
+  capsula(g,13,56,10,68,5,O);capsula(g,13,56,10,68,4,base);
+  capsula(g,51,56,54,68,5,O);capsula(g,51,56,54,68,4,base);
+  elipseDentro(g,53,64,3,5,sombra);
+  /* pezinhos */
+  forma(g,20,76,7,3,base,O,OL);forma(g,44,76,7,3,base,O,OL);
+  R(g,20,74,1,3,forte);R(g,44,74,1,3,forte);
+  /* orelhas */
+  triangulo(g,10,1,15,18,O);triangulo(g,11,3,13,16,base);triangulo(g,15,7,5,8,"#ffc9da");
+  triangulo(g,41,1,15,18,O);triangulo(g,42,3,13,16,base);triangulo(g,46,7,5,8,"#ffc9da");
+  /* cabeça larga de pelúcia com gusset (costura central) */
+  forma(g,32,31,22,18,base,O,OL);volume(g,32,31,22,18,luz,sombra,forte);
+  tufos(g,8,36,base,-1);tufos(g,56,36,base,1);
+  costuraV(g,32,15,24,sombra);
+  clusters(g,32,31,21,17,forte,302,16,1);
+  olho(g,23,32,estado,O,-1);olho(g,38,32,estado,O,1);
+  bochecha(g,15,38,"#ffc2d4","#ff9ebb");bochecha(g,43,38,"#ffc2d4","#ff9ebb");
+  R(g,30,37,4,3,"#f6c453");R(g,31,37,1,1,"#ffe29a");   /* narizinho */
+  R(g,27,41,3,1,O);R(g,28,42,2,1,O);R(g,33,42,2,1,O);R(g,34,41,3,1,O);                  /* boquinha */
+  R(g,2,34,8,1,"#c9b3c0");R(g,3,38,7,1,"#c9b3c0");    /* bigodes */
+  R(g,56,34,8,1,"#c9b3c0");R(g,56,38,7,1,"#c9b3c0");
+  return c;
+}
+function laco(){
+  const[c,g]=novoCanvas(30,22),O="#7a1f45",rosa="#ff5d8f",claro="#ff9ebb",escuro="#d6336c",verso="#c2255c";
+  /* caudas com notch V */
+  R(g,6,13,6,7,escuro);R(g,18,13,6,7,escuro);
+  R(g,8,18,2,2,"rgba(0,0,0,0)");g.clearRect(8,18,2,3);g.clearRect(20,18,2,3);
+  /* loops pinçados no nó, verso mais escuro */
+  elipse(g,8,8,8,6,O);elipse(g,8,8,7,5,rosa);
+  elipseDentro(g,11,10,5,4,verso);elipseDentro(g,5,5,4,3,claro);
+  elipse(g,22,8,8,6,O);elipse(g,22,8,7,5,rosa);
+  elipseDentro(g,19,10,5,4,verso);elipseDentro(g,25,5,4,3,claro);
+  /* dobras em leque a partir do nó */
+  R(g,8,6,4,1,escuro);R(g,8,10,4,1,escuro);
+  R(g,18,6,4,1,escuro);R(g,18,10,4,1,escuro);
+  /* nó central */
+  elipse(g,15,8,4,5,O);elipse(g,15,8,3,4,escuro);R(g,13,5,2,3,claro);
+  return c;
+}
+function raboGatinha(){
+  const[c,g]=novoCanvas(22,18),O="#3d2b3a",base="#ffffff",sombra="#ecdde6";
+  capsula(g,3,14,13,14,4,O);capsula(g,3,13,13,13,3,base);
+  capsula(g,14,13,17,6,4,O);capsula(g,14,12,17,5,3,base);
+  elipseDentro(g,17,8,3,4,sombra);
+  R(g,14,2,6,3,"#ff5d8f");                            /* lacinho na ponta */
+  return c;
+}
+function borboleta(aberta,cor,cor2){
+  const[c,g]=novoCanvas(18,14),l=aberta?7:3;
+  elipse(g,9-l,4,l,3,cor);elipse(g,9+l,4,l,3,cor);
+  elipse(g,9-l+1,10,Math.max(2,l-2),2,cor2);elipse(g,9+l-1,10,Math.max(2,l-2),2,cor2);
+  R(g,9-l,3,2,2,"#ffffff");R(g,9+l-1,3,2,2,"#ffffff");
+  R(g,8,2,2,10,"#2b2135");R(g,6,0,2,2,"#2b2135");R(g,10,0,2,2,"#2b2135");
+  return c;
+}
+function cupcake(corCreme,corForma){
+  const[c,g]=novoCanvas(18,18);
+  triangulo(g,2,9,14,8,corForma);
+  for(let x=4;x<15;x+=3)R(g,x,10,1,6,"rgba(0,0,0,.18)"); /* forminha plissada */
+  elipse(g,9,8,7,4,corCreme);elipse(g,9,5,5,3,corCreme);elipse(g,9,3,3,2,corCreme);
+  elipseDentro(g,12,7,4,3,"rgba(190,90,130,.35)");
+  const r=rng(55);for(let i=0;i<14;i++)
+    R(g,4+r()*10,2+r()*7,2,1,["#ff5d8f","#ffd166","#7cc7ff","#95d5b2"][i%4]);
+  elipse(g,9,1,2,2,"#e63946");R(g,8,0,1,1,"#ffffff"); /* cereja */
+  return c;
+}
+function montarSprites(){
+  for(const estado of["aberto","fechado","olhar"]){
+    const nome=estado==="aberto"?"Aberto":estado==="fechado"?"Fechado":"Olhar";
+    S["gatinho"+nome]=gatinho(estado);
+    S["capuz"+nome]=capuz(estado);
+    S["gatinha"+nome]=gatinha(estado);
+  }
+  S.raboGatinho=raboGatinho();S.raboCapuz=raboCapuz();
+  S.raboGatinha=raboGatinha();S.laco=laco();
+  S.bA=borboleta(true,"#ff8fb5","#ffb3c6");S.bB=borboleta(false,"#ff8fb5","#ffb3c6");
+  S.cA=borboleta(true,"#7cc7ff","#bde0fe");S.cB=borboleta(false,"#7cc7ff","#bde0fe");
+  S.cup1=cupcake("#fff0f6","#f2a7bb");S.cup2=cupcake("#ffe5ec","#cdb4db");
+}
+
+/* ================= fundo em cache ================= */
 function montarFundo(){
   const[c,g]=novoCanvas(W,H),r=rng(7);
   const ceu=g.createLinearGradient(0,0,0,H*0.62);
-  ceu.addColorStop(0,"#8fd4ff");ceu.addColorStop(1,"#e3f6ff");
-  g.fillStyle=ceu;g.fillRect(0,0,W,H);
-  /* sol suave + nuvens */
-  elipse(g,W-26,34,13,13,"#ffd166");elipse(g,W-26,34,9,9,"#ffe29a");
-  const nuvem=(x,y)=>{elipse(g,x,y,18,6,"#ffffff");elipse(g,x-4,y-4,11,5,"#ffffff");elipse(g,x+8,y-3,9,4,"#f2faff")};
-  nuvem(34,36);nuvem(W-58,66);nuvem(52,88);
-  /* colinas + grama texturizada */
-  elipse(g,20,H*0.60,90,26,"#8fd694");elipse(g,W-10,H*0.62,90,28,"#7cc98a");
-  R(g,0,H*0.60,W,H*0.40,"#5fb96e");R(g,0,H*0.60,W,5,"#86d492");
-  /* ipê distante + cabaninha (preenche o meio da cena) */
-  R(g,24,H*0.42,5,H*0.20,"#6b4226");
-  elipse(g,26,H*0.40,23,15,"#f4b400");elipse(g,14,H*0.45,12,9,"#ffd60a");elipse(g,38,H*0.45,12,9,"#ffea00");
-  const r2=rng(13);for(let i=0;i<220;i++)R(g,26+(r2()-0.5)*42,H*0.41+(r2()-0.5)*26,2,2,["#ffd60a","#fff3b0","#ffb703"][i%3]);
-  R(g,W-44,H*0.50,34,24,"#a9744a");triangulo(g,W-48,H*0.50-16,42,17,"#7a3b2e");
-  R(g,W-36,H*0.50+8,9,16,"#5d3a1f");R(g,W-22,H*0.50+6,8,8,"#ffe9a8");
-  for(let i=0;i<420;i++){const x=r()*W,y=H*0.61+r()*H*0.37;
-    R(g,x,y,1,2,["#4da45c","#74cc82","#93dd9c"][i%3])}
-  for(let i=0;i<46;i++){const x=r()*W,y=H*0.64+r()*H*0.32;
-    R(g,x,y,2,2,["#ff8fb5","#ffffff","#ffd60a","#ff5d8f"][i%4]);R(g,x,y-1,1,1,"#fff7ae")}
-  /* toalha xadrez reta sob o trio */
+  ceu.addColorStop(0,"#7ec8f7");ceu.addColorStop(0.6,"#b8e6fd");ceu.addColorStop(1,"#e8f9ff");
+  g.fillStyle=ceu;g.fillRect(0,0,W,H*0.62);
+  /* sol com raios */
+  const sx=W-30,sy=42;
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;
+    capsula(g,sx+Math.cos(a)*15,sy+Math.sin(a)*15,sx+Math.cos(a)*20,sy+Math.sin(a)*20,2,"#ffd166")}
+  elipse(g,sx,sy,14,14,"#ffd166");elipse(g,sx,sy,10,10,"#ffe29a");elipse(g,sx-3,sy-3,4,4,"#fff3b0");
+  const nuvem=(x,y,s)=>{
+    elipse(g,x,y+3,20*s,6*s,"#d8f1ff");
+    elipse(g,x,y,20*s,7*s,"#ffffff");elipse(g,x-7*s,y-5*s,12*s,6*s,"#ffffff");
+    elipse(g,x+9*s,y-4*s,10*s,5*s,"#f4fbff");elipse(g,x-3*s,y-8*s,8*s,5*s,"#ffffff");
+  };
+  nuvem(38,40,1);nuvem(W-72,84,0.8);nuvem(52,112,0.65);
+  /* colinas em camadas */
+  elipse(g,6,H*0.58,110,34,"#9adfa5");elipse(g,W-4,H*0.60,110,36,"#83d18f");
+  R(g,0,H*0.585,W,H*0.42,"#63bd72");R(g,0,H*0.585,W,5,"#8fdc9a");
+  /* ipê amarelo à esquerda */
+  capsula(g,22,H*0.60,20,H*0.40,3,"#6b4226");
+  capsula(g,21,H*0.48,10,H*0.42,2,"#6b4226");capsula(g,21,H*0.46,32,H*0.41,2,"#6b4226");
+  elipse(g,21,H*0.37,27,17,"#f4b400");elipse(g,7,H*0.43,14,10,"#ffd60a");
+  elipse(g,35,H*0.43,14,10,"#ffea00");elipse(g,21,H*0.33,18,11,"#ffd60a");
+  const r2=rng(13);
+  for(let i=0;i<340;i++)R(g,21+(r2()-0.5)*52,H*0.38+(r2()-0.5)*34,2,2,
+    ["#ffd60a","#fff3b0","#ffb703","#ffe45e"][i%4]);
+  for(let i=0;i<70;i++)R(g,4+r2()*44,H*0.60+r2()*16,2,1,"#ffd60a"); /* tapete de flores */
+  /* cabana à direita */
+  const cx=W-52,cy=H*0.50;
+  R(g,cx,cy,42,30,"#b07d52");R(g,cx,cy,42,4,"#c98f5f");
+  for(let y=cy+7;y<cy+30;y+=6)R(g,cx,y,42,1,"rgba(90,50,25,.35)");
+  triangulo(g,cx-5,cy-19,52,20,"#8a4433");triangulo(g,cx-2,cy-16,46,15,"#a0522d");
+  R(g,cx+6,cy+11,11,19,"#5d3a1f");R(g,cx+14,cy+19,2,2,"#ffd166");
+  R(g,cx+25,cy+8,11,11,"#ffe9a8");R(g,cx+29,cy+8,2,11,"#b07d52");R(g,cx+25,cy+12,11,2,"#b07d52");
+  /* arbustos de rosas */
+  const arbusto=(x,y)=>{
+    elipse(g,x,y,17,9,"#3e9e57");elipse(g,x-6,y-4,10,6,"#57b96e");elipse(g,x+7,y-3,9,6,"#4cab62");
+    const rr=rng(x*3+y);
+    for(let i=0;i<16;i++)R(g,x-14+rr()*28,y-7+rr()*12,3,3,["#ff5d8f","#ff8fb5","#ffffff"][i%3]);
+  };
+  arbusto(24,H*0.665);arbusto(W-24,H*0.675);
+  /* grama texturizada em clusters */
+  for(let i=0;i<650;i++){const x=r()*W,y=H*0.60+r()*H*0.39;
+    R(g,x,y,1,3,["#4da45c","#74cc82","#93dd9c","#3e9e57"][i%4]);
+    if(i%3===0)R(g,x+1,y+1,2,1,"#57b96e")}
+  for(let i=0;i<34;i++){const x=r()*W,y=H*0.63+r()*H*0.20;
+    R(g,x,y,3,3,["#ff8fb5","#ffffff","#ffd60a","#ff5d8f"][i%4]);R(g,x+1,y+1,1,1,"#fff7ae")}
+  /* toalha xadrez 3 tons sob o trio */
   const ty=Math.round(H*0.845);
-  for(let x=0;x<15;x++)for(let y=0;y<4;y++)
-    R(g,6+x*11,ty+y*9,11,9,(x+y)%2?"#ffffff":"#ff7d95");
-  R(g,6,ty,W-12,2,"#e56b8c");
+  for(let x=0;x<17;x++)for(let y=0;y<5;y++){
+    const cor=(x+y)%2?"#ffffff":"#ff8fa8";
+    R(g,4+x*11,ty+y*9,11,9,cor);
+    if((x+y)%2===0)R(g,4+x*11,ty+y*9+7,11,2,"#f2789f");
+  }
+  R(g,4,ty,W-8,2,"#e56b8c");
   fundo=c;
 }
 
-/* ---------------- responsivo: escala inteira ---------------- */
+/* ================= responsivo: escala inteira ================= */
 function ajustar(){
   const vw=innerWidth,vh=innerHeight;
-  H=Math.max(280,Math.min(430,Math.round(W*vh/vw)));
+  H=Math.max(300,Math.min(420,Math.round(W*vh/vw)));
   escala=Math.max(1,Math.floor(Math.min(vw/W,vh/H)));
   canvas.width=W*escala;canvas.height=H*escala;
   canvas.style.width=(W*escala)+"px";canvas.style.height=(H*escala)+"px";
@@ -224,7 +387,7 @@ function ajustar(){
 new ResizeObserver(ajustar).observe(document.body);
 addEventListener("orientationchange",ajustar);
 
-/* ---------------- animação: delta time + pausa inteligente ---------------- */
+/* ================= animação ================= */
 let rodando=true,visivel=true,ultimo=0,tempo=0,acumulador=0,frames=0;
 const botao=document.getElementById("pausa");
 botao.addEventListener("click",()=>{rodando=!rodando;
@@ -233,31 +396,62 @@ botao.addEventListener("click",()=>{rodando=!rodando;
 document.addEventListener("visibilitychange",()=>{visivel=!document.hidden});
 new IntersectionObserver(e=>{visivel=e[0].isIntersecting&&!document.hidden}).observe(canvas);
 
-const piscando=(t,d)=>((t+d)%3.6)<0.16;   /* pisca 160ms, cada um no seu ritmo */
+/* relógio de piscar com jitter determinístico + piscada dupla rara */
+function estadoOlho(t,semente){
+  const ciclo=3.1+((semente*37)%10)*0.23;          /* 3,1s a 5,2s por personagem */
+  const f=(t+semente*1.37)%ciclo;
+  if(f<0.14)return"Fechado";
+  if(semente%2===0&&f>0.24&&f<0.36&&Math.floor((t+semente)/ciclo)%4===0)return"Fechado";
+  if(f>ciclo-0.9)return"Olhar";                     /* olha pro lado antes de piscar */
+  return"Aberto";
+}
+const petalas=Array.from({length:14},(_,i)=>({x:4+(i*29)%64,y:(i*83)%300,v:4+(i%5),f:i*1.7}));
 
+function sombraContato(x,baseY,larg,forca){
+  ctx.fillStyle="rgba(30,80,45,.28)";
+  ctx.fillRect(x+4,baseY-1,larg-8,3);
+  ctx.fillStyle="rgba(30,80,45,"+(0.32+forca*0.12)+")";
+  ctx.fillRect(x+9,baseY,larg-18,3);
+  ctx.fillRect(x+14,baseY+3,larg-28,2);
+}
 function desenhar(t){
   ctx.setTransform(escala,0,0,escala,0,0);
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(fundo,0,0);
-  const baseY=Math.round(H*0.845)+8;      /* pés sobre a toalha */
-  const respira=reduzMovimento?0:Math.round(Math.sin(t*2.1)*1);
+  const baseY=Math.round(H*0.845)+10;
+  const amp=reduzMovimento?0:1;
+  /* cupcakes nas pontas da toalha */
+  ctx.drawImage(S.cup1,2,baseY-14);ctx.drawImage(S.cup2,W-20,baseY-14);
   const trio=[
-    ["gatinho",6,  baseY-52,0.0,46],
-    ["capuz",  60, baseY-66,1.2,60],
-    ["gatinha",116,baseY-66,2.3,60],
+    {nome:"gatinho",x:2,  larg:54,alt:66,semente:1,rabo:S.raboGatinho,raboX:42,raboY:baseY-16},
+    {nome:"capuz",  x:62, larg:66,alt:80,semente:2,rabo:S.raboCapuz,  raboX:108,raboY:baseY-26},
+    {nome:"gatinha",x:124,larg:66,alt:80,semente:3,rabo:S.raboGatinha,raboX:170,raboY:baseY-16},
   ];
-  for(const[nome,x,y,desloc,larg]of trio){
-    /* sombra de contato */
-    ctx.fillStyle="rgba(35,70,40,.35)";
-    const sw=larg-12;
-    ctx.fillRect(x+6,baseY-2,sw,3);ctx.fillRect(x+10,baseY+1,sw-8,2);
-    const spr=sprites[nome+(piscando(t,desloc)?"Fechado":"Aberto")];
-    ctx.drawImage(spr,x,Math.round(y+respira));
+  for(const p of trio){
+    const fase=t*1.9+p.semente*2.1;
+    const squash=amp*Math.round(Math.sin(fase)*1);          /* respiração 1px */
+    const atraso=amp*Math.round(Math.sin(fase-0.7)*1);      /* follow-through */
+    sombraContato(p.x,baseY,p.larg,Math.max(0,Math.sin(fase)));
+    /* rabo atrás, atrasado em relação ao corpo */
+    ctx.drawImage(p.rabo,p.raboX+atraso,p.raboY-squash);
+    const spr=S[p.nome+estadoOlho(t,p.semente)];
+    /* squash ancorado na base: pés plantados, altura muda 1px */
+    ctx.drawImage(spr,p.x,baseY-p.alt+squash,p.larg,p.alt-squash);
+    if(p.nome==="gatinha")
+      ctx.drawImage(S.laco,p.x+34+atraso,baseY-p.alt+7+squash,27,20);
   }
-  const borbs=[[sprites.bA,sprites.bB,0],[sprites.cA,sprites.cB,2.6]];
+  /* pétalas caindo do ipê (pool fixo, sem alocação por frame) */
+  ctx.fillStyle="#ffd60a";
+  for(const pt of petalas){
+    const y=reduzMovimento?pt.y:(pt.y+t*pt.v)%(H*0.62)+H*0.30;
+    const x=pt.x+Math.sin(t*1.4+pt.f)*5*amp;
+    ctx.fillRect(Math.round(x),Math.round(y),2,2);
+  }
+  /* borboletas com asa em 2 frames */
+  const borbs=[[S.bA,S.bB,0],[S.cA,S.cB,2.6]];
   borbs.forEach(([a,b,fase],i)=>{
-    const bx=W/2+Math.sin(t*0.45+fase)*(W*0.36);
-    const by=H*0.34+Math.sin(t*1.3+fase*2)*14+i*20;
+    const bx=W/2+(i?-34:34)+Math.sin(t*0.42+fase)*(W*0.24);
+    const by=H*0.36+Math.sin(t*1.25+fase*2)*13+i*22;
     ctx.drawImage((Math.floor(t*9+fase*5)%2)?a:b,Math.round(bx),Math.round(by));
   });
   frames++;
@@ -265,14 +459,13 @@ function desenhar(t){
 function loop(agora){
   requestAnimationFrame(loop);
   if(!rodando||!visivel){ultimo=agora;return}
-  const dt=Math.min((agora-ultimo)/1000,0.05);   /* teto anti-salto */
+  const dt=Math.min((agora-ultimo)/1000,0.05);
   ultimo=agora;acumulador+=dt;
   if(acumulador<1/CONFIG.fpsMaximo)return;
   tempo+=acumulador*CONFIG.velocidade*(reduzMovimento?0.2:1);
   acumulador=0;desenhar(tempo);
 }
 montarSprites();ajustar();desenhar(0);requestAnimationFrame(loop);
-/* gancho p/ testes automatizados (não afeta o uso) */
 window.__modelo={desenhar:(t)=>desenhar(t),estado:()=>({tempo,frames,W,H,escala,rodando,visivel})};
 </script>
 </body>
