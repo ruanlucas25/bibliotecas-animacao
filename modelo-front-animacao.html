@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modelo Front de Animação — pixel nítido, sem lag</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:#1b1035; overflow:hidden; }
+  body {
+    min-height:100dvh; display:grid; place-items:center;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+    font-family: system-ui, sans-serif;
+  }
+  canvas {
+    image-rendering: pixelated;      /* pixel nítido ao ampliar */
+    image-rendering: crisp-edges;
+    display:block; background:#87ceeb;
+  }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  button {
+    position:fixed; right:12px; bottom:calc(12px + env(safe-area-inset-bottom));
+    border:0; border-radius:999px; padding:10px 16px; font-size:15px;
+    background:rgba(20,10,40,.75); color:#fff; cursor:pointer;
+  }
+  button:focus-visible { outline:3px solid #ffd166; outline-offset:2px; }
+</style>
+</head>
+<body>
+<canvas id="cena" role="img" aria-label="Animação pixel: três personagens sentados num piquenique, piscando, com borboletas voando"></canvas>
+<p class="sr-only">Modelo-base de front para animações pixel: nítido, responsivo e leve no celular.</p>
+<button id="pausa" type="button" aria-pressed="false">Pausar</button>
+
+<script>
+"use strict";
+/* ============================================================
+   MODELO FRONT DE ANIMAÇÃO (base reutilizável)
+   Contra: borrão, front fraco, lag/travamento no celular.
+   Técnicas: escala inteira + pixelated, DPR controlado,
+   fundo e sprites pré-renderizados (cache), delta time com
+   teto, pausa fora da tela/aba oculta, partículas com pool,
+   prefers-reduced-motion.
+   ============================================================ */
+const CONFIG = {
+  larguraLogica: 192,        // desenha pequeno, amplia sem borrar
+  dprMaximo: 2,              // trava o DPR: qualidade sem pesar
+  fpsMaximo: 30,             // ritmo pixel, leve no celular
+  particulasMax: 40,
+  velocidade: 1
+};
+const reduzMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const canvas = document.getElementById("cena");
+const ctx = canvas.getContext("2d", { alpha: false });
+ctx.imageSmoothingEnabled = false;
+
+let W = CONFIG.larguraLogica, H = 320, escala = 1;
+let fundo = null;            // canvas de fundo pré-renderizado (cache)
+const sprites = {};          // sprites pré-renderizados (cache)
+
+function novoCanvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  return [c, g];
+}
+const R = (g,x,y,w,h,cor) => { g.fillStyle = cor; g.fillRect(x|0,y|0,w|0,h|0); };
+
+/* ---------- personagens pixel sentados (sprites em cache) ---------- */
+function personagem(tipo, olhosAbertos) {
+  const [c,g] = novoCanvas(48,48);
+  const pele = tipo==="gatinha" ? "#ffffff" : tipo==="gato" ? "#b8b8c8" : "#ffe3d3";
+  const contorno = "#2b2135";
+  // corpo sentado (base larga = sentado, não em pé)
+  R(g,10,30,28,14, tipo==="capuz" ? "#3a2b4f" : tipo==="gatinha" ? "#ff8fb5" : "#8a8aa8");
+  R(g,6,40,36,6, contorno);                       // base/pés
+  R(g,8,38,10,4,pele); R(g,30,38,10,4,pele);      // patinhas/pés
+  // cabeça redonda pixel-plush
+  R(g,12,6,24,4,pele); R(g,8,10,32,18,pele); R(g,12,28,24,4,pele);
+  R(g,8,10,3,18,contorno); R(g,37,10,3,18,contorno);
+  if (tipo==="gatinha") {                          // orelhas + laço pequeno
+    R(g,10,2,7,7,pele); R(g,31,2,7,7,pele);
+    R(g,32,4,5,5,"#ff4d7e"); R(g,37,4,5,5,"#ff4d7e"); R(g,35,6,3,3,"#c9184a");
+    R(g,11,23,5,3,"#ffb3c6");                      // bochecha rosa pequena
+  } else if (tipo==="gato") {                      // orelhas de gato
+    R(g,10,1,6,8,pele); R(g,32,1,6,8,pele);
+    R(g,12,3,3,4,"#ff9eb5"); R(g,33,3,3,4,"#ff9eb5");
+    R(g,42,36,5,3,"#8a8aa8"); R(g,45,31,3,6,"#8a8aa8"); // rabo
+  } else {                                         // capuz escuro com pontinhas
+    R(g,8,4,32,8,"#241733"); R(g,6,10,5,20,"#241733"); R(g,37,10,5,20,"#241733");
+    R(g,9,0,5,6,"#241733"); R(g,34,0,5,6,"#241733");
+    R(g,20,7,8,4,"#ff4d7e");                       // caveirinha simplificada
+  }
+  // olhos finos e pequenos + cílios finos; piscar troca o sprite
+  if (olhosAbertos) {
+    R(g,16,18,3,5,contorno); R(g,29,18,3,5,contorno);
+    R(g,14,17,2,1,contorno); R(g,32,17,2,1,contorno);
+  } else {
+    R(g,15,20,5,1,contorno); R(g,28,20,5,1,contorno);
+  }
+  if (tipo==="capuz") { R(g,21,25,7,2,contorno); R(g,26,27,2,2,"#ffffff"); } // sorriso travesso
+  if (tipo==="gato")  { R(g,22,24,4,1,"#ff7d9c"); }                            // focinho
+  // gatinha: sem boca (original)
+  return c;
+}
+function borboleta(asaAberta, cor) {
+  const [c,g] = novoCanvas(16,12);
+  const larg = asaAberta ? 6 : 3;
+  R(g,8-larg,2,larg,4,cor); R(g,8,2,larg,4,cor);
+  R(g,8-larg+1,7,larg-1,3,cor); R(g,8,7,larg-1,3,cor);
+  R(g,7,1,2,10,"#2b2135");
+  return c;
+}
+function montarSprites() {
+  for (const t of ["gato","capuz","gatinha"]) {
+    sprites[t+"Aberto"]  = personagem(t,true);
+    sprites[t+"Fechado"] = personagem(t,false);
+  }
+  sprites.borbA = borboleta(true,"#ff8fb5");  sprites.borbB = borboleta(false,"#ff8fb5");
+  sprites.borbC = borboleta(true,"#7cc7ff");  sprites.borbD = borboleta(false,"#7cc7ff");
+  const [nc,ng] = novoCanvas(44,18);            // nuvem p/ parallax 2D
+  R(ng,4,8,36,7,"#ffffff"); R(ng,12,2,20,8,"#ffffff"); R(ng,8,14,26,3,"#eaf6ff");
+  sprites.nuvem = nc;
+}
+
+/* ---------- fundo pré-renderizado 1x (não redesenha todo frame) ---------- */
+function montarFundo() {
+  const [c,g] = novoCanvas(W,H);
+  const ceu = g.createLinearGradient(0,0,0,H*0.55);
+  ceu.addColorStop(0,"#7cc7ff"); ceu.addColorStop(1,"#d8f3ff");
+  g.fillStyle = ceu; g.fillRect(0,0,W,H*0.55);
+  // sol com raios
+  const sx=W-34, sy=30;
+  g.fillStyle="#ffd166";
+  for (let i=0;i<8;i++){ const a=i*Math.PI/4;
+    g.fillRect(sx+Math.cos(a)*14-1, sy+Math.sin(a)*14-1, 3,3); }
+  R(g,sx-9,sy-9,18,18,"#ffd166"); R(g,sx-6,sy-6,12,12,"#ffe29a");
+  // nuvens pixel
+  const nuvem=(x,y)=>{ R(g,x,y,34,8,"#ffffff"); R(g,x+6,y-6,20,7,"#ffffff"); R(g,x+4,y+7,24,4,"#eaf6ff"); };
+  nuvem(12,22); nuvem(W-86,52); nuvem(30,74);
+  // árvore ipê amarelo
+  R(g,16,H*0.30,7,H*0.34,"#6b4226");
+  const flores=["#ffd60a","#ffea00","#f4b400","#fff3b0"];
+  for (let i=0;i<130;i++){
+    const x=2+Math.random()*58, y=H*0.14+Math.random()*H*0.20;
+    R(g,x,y,4,4,flores[i%4]);
+  }
+  // grama + jardim de rosas + pétalas no chão
+  R(g,0,H*0.55,W,H*0.45,"#58b368"); R(g,0,H*0.55,W,6,"#7ed492");
+  for (let i=0;i<70;i++) R(g,Math.random()*W,H*0.57+Math.random()*H*0.40,3,3,
+    ["#ff4d7e","#ff8fb5","#ffffff","#ffd60a"][i%4]);
+  // toalha de piquenique reta (xadrez)
+  const ty=H*0.80;
+  for (let x=0;x<12;x++) for (let y=0;y<3;y++)
+    R(g,24+x*12, ty+y*10, 12,10, (x+y)%2 ? "#ffffff" : "#ff5d73");
+  // cesta, cupcakes, suco, sanduíches (pixel, perto dos personagens)
+  R(g,W/2-10,ty-12,20,12,"#b07d4f"); R(g,W/2-10,ty-14,20,4,"#8a5a33");
+  R(g,W/2-6,ty-18,5,5,"#ff4d4d"); R(g,W/2+2,ty-18,5,5,"#ff9f1c");
+  const cup=(x)=>{ R(g,x,ty+2,10,7,"#c98a5a"); R(g,x-1,ty-3,12,6,"#fff1f6");
+    R(g,x+1,ty-2,2,2,"#ff4d7e"); R(g,x+5,ty-1,2,2,"#2ec4b6"); R(g,x+8,ty-2,2,2,"#ffd60a"); };
+  cup(30); cup(W-42);
+  R(g,W-26,ty-14,7,14,"#ffb703"); R(g,W-24,ty-18,3,5,"#ff4d7e"); // suco
+  R(g,4,ty-8,14,5,"#ffe5b4"); R(g,4,ty-5,14,2,"#58b368");       // sanduíche
+  fundo = c;
+}
+
+/* ---------- responsivo: escala inteira, DPR controlado ---------- */
+function ajustar() {
+  const vw = innerWidth, vh = innerHeight;
+  H = Math.max(256, Math.min(416, Math.round(W * vh / vw)));
+  escala = Math.max(1, Math.floor(Math.min(vw / W, vh / H)));
+  const dpr = Math.min(devicePixelRatio || 1, CONFIG.dprMaximo);
+  canvas.width  = W * escala;               // backing store enxuto
+  canvas.height = H * escala;
+  canvas.style.width  = (W * escala) + "px";
+  canvas.style.height = (H * escala) + "px";
+  canvas.dataset.dpr = dpr.toFixed(2);
+  ctx.imageSmoothingEnabled = false;
+  montarFundo();
+}
+new ResizeObserver(ajustar).observe(document.body);
+addEventListener("orientationchange", ajustar);
+
+/* ---------- partículas leves com pool (sem criar objeto por frame) ---------- */
+const particulas = Array.from({length: CONFIG.particulasMax}, () => ({
+  x: Math.random()*W, y: Math.random()*H, v: 4+Math.random()*8,
+  fase: Math.random()*6.28, cor: ["#ffffff","#ffd60a","#ffb3c6"][Math.random()*3|0]
+}));
+
+/* ---------- animação: delta time com teto + pausa inteligente ---------- */
+let rodando = true, visivel = true, ultimo = 0, tempo = 0, acumulador = 0;
+const botao = document.getElementById("pausa");
+botao.addEventListener("click", () => {
+  rodando = !rodando;
+  botao.textContent = rodando ? "Pausar" : "Continuar";
+  botao.setAttribute("aria-pressed", String(!rodando));
+});
+document.addEventListener("visibilitychange", () => { visivel = !document.hidden; });
+new IntersectionObserver(e => { visivel = e[0].isIntersecting && !document.hidden; })
+  .observe(canvas);
+
+const piscando = (t, desloc) => ((t + desloc) % 3.4) < 0.16;  // pisca 160ms a cada ~3,4s
+const easeInOut = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p+2,2)/2;
+
+function desenhar(t) {
+  ctx.setTransform(escala,0,0,escala,0,0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(fundo, 0, 0);                                  // fundo em cache
+  if (!reduzMovimento) {                                       // parallax 2D leve
+    const nx = Math.round(((t*4) % (W+60)) - 60);
+    ctx.drawImage(sprites.nuvem, nx, 14);
+    ctx.drawImage(sprites.nuvem, W - nx - 44, 44);
+  }
+  const baseY = H*0.80 - 46;
+  const respira = reduzMovimento ? 0 : Math.round(Math.sin(t*2)*1); // squash leve
+  const trio = [["gato",18,0],["capuz",W/2-24,1.1],["gatinha",W-66,2.2]];
+  for (const [tipo,x,desloc] of trio) {
+    const spr = sprites[tipo + (piscando(t,desloc) ? "Fechado" : "Aberto")];
+    ctx.fillStyle = "rgba(30,60,35,.35)";                      // sombra de contato 2D
+    ctx.fillRect(Math.round(x)+6, Math.round(baseY)+45, 36, 4);
+    ctx.drawImage(spr, Math.round(x), Math.round(baseY + respira)); // posição inteira
+  }
+  // borboletas voando (asa bate trocando sprite em cache)
+  const borbs = [[sprites.borbA,sprites.borbB,0],[sprites.borbC,sprites.borbD,2.4],
+                 [sprites.borbA,sprites.borbB,4.2]];
+  borbs.forEach(([a,b,fase],i) => {
+    const bx = W/2 + Math.sin(t*0.45+ fase) * (W*0.36);
+    const by = H*0.34 + Math.sin(t*1.3 + fase*2) * 16 + i*14;
+    const spr = (Math.floor(t*10 + fase*5) % 2) ? a : b;
+    ctx.drawImage(spr, Math.round(bx), Math.round(by));
+  });
+  // partículas/pétalas leves
+  if (!reduzMovimento) for (const p of particulas) {
+    ctx.fillStyle = p.cor;
+    ctx.fillRect(Math.round(p.x + Math.sin(t+p.fase)*3), Math.round(p.y), 2, 2);
+  }
+}
+function loop(agora) {
+  requestAnimationFrame(loop);
+  if (!rodando || !visivel) { ultimo = agora; return; }        // pausa sem gastar bateria
+  let dt = Math.min((agora - ultimo) / 1000, 0.05);            // teto: sem salto ao voltar
+  ultimo = agora;
+  acumulador += dt;
+  const passo = 1 / CONFIG.fpsMaximo;
+  if (acumulador < passo) return;                              // ritmo pixel ~30fps
+  tempo += acumulador * CONFIG.velocidade * (reduzMovimento ? 0.25 : 1);
+  if (!reduzMovimento) for (const p of particulas) {
+    p.y += p.v * acumulador; if (p.y > H) { p.y = -4; p.x = Math.random()*W; }
+  }
+  acumulador = 0;
+  desenhar(tempo);
+}
+montarSprites();
+ajustar();
+desenhar(0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

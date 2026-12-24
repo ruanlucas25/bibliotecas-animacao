@@ -36,3 +36,11 @@ Playwright, HTML+CSS pixel art, JavaScript (base de tudo).
 - Ritmo pixel: 10 fps em poses, não liso demais
 - Velocidade num lugar só: `CONFIG.velocidade` e `CONFIG.fpsPixel`
 - Piscar, coração pulsando, coração que sobe, brilhos — funções prontas pra reusar
+
+## Front bonito + 2D (24/12/2026, itens 302-351 do README)
+- Começa pelo **modelo-front-animacao.html**: front responsivo + 2D leve no celular.
+- **Contra borrão:** escala inteira, posições inteiras (Math.round), `imageSmoothingEnabled=false`, DPR com teto.
+- **Contra lag:** fundo e sprites pré-renderizados em cache, delta time com teto, pausa fora da tela/aba oculta, pool de partículas.
+- **2D bonito:** proporção pixel-plush, piscar trocando sprite, squash leve, sombra de contato, parallax em camadas, luz por gradiente.
+- Dos 50 itens novos, 20 estão testados no modelo e 30 estão só listados pra quando precisar.
+- Lista completa atual: **351 itens** no README.

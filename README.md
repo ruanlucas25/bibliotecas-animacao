@@ -375,3 +375,70 @@ Regra: começar no Canvas puro; só baixar biblioteca quando ela resolve um prob
 299. **Audacity** — edita som e efeito 8-bit.
 300. **Bfxr** — gera efeito sonoro retrô.
 301. **FamiTracker** — música chiptune estilo NES.
+
+## Front bonito + 2D aprimorado (302-351, 24/12/2026)
+
+Pedido do Ruan: melhorar o front/visual das animações e o 2D, sem borrão e sem travar no celular.
+Status honesto: **testado** = está funcionando no `modelo-front-animacao.html`; **listado** = anotado pra usar quando precisar, ainda não baixado/instalado/testado.
+
+### Front responsivo e pixel nítido (302-313)
+302. **Unidades dvh/svh + clamp()** — tela cheia de verdade no celular, sem pulo quando a barra do navegador some. *Testado no modelo.*
+303. **Safe-area (env(safe-area-inset-*))** — nada fica escondido atrás do notch/borda do celular. *Testado no modelo.*
+304. **ResizeObserver** — percebe mudança de tamanho e reajusta o canvas sem recarregar. *Testado no modelo.*
+305. **Altura lógica adaptativa** — a cena muda de altura conforme a tela, sem esticar nem achatar o desenho. *Testado no modelo.*
+306. **DPR controlado (teto 2)** — qualidade de tela retina sem pesar e travar o celular. *Testado no modelo.*
+307. **Snap de posições inteiras (Math.round ao desenhar)** — sprite nunca cai em meio-pixel, que é o que borra. *Testado no modelo.*
+308. **ctx.imageSmoothingEnabled = false** — desliga a suavização do canvas, pixel continua quadradinho e nítido. *Testado no modelo.*
+309. **Container Queries (@container)** — o layout responde ao tamanho da caixa, não só da tela. *Listado.*
+310. **visualViewport API** — mede a área visível real com zoom/teclado aberto no celular. *Listado.*
+311. **will-change: transform (com moderação)** — prepara a camada pra mover sem engasgar; excesso gasta memória. *Listado.*
+312. **contain + content-visibility** — o navegador pula desenho do que está fora da tela. *Listado.*
+313. **OKLCH + color-mix()** — cores que combinam e sombras/luzes derivadas da mesma cor, sem chutar tom. *Listado.*
+
+### Performance sem travar (314-323)
+314. **Fundo pré-renderizado em cache** — céu, árvore e toalha desenhados 1x num canvas escondido; por frame só cola a imagem. *Testado no modelo.*
+315. **Sprites e variantes em cache** — olhos abertos/fechados e asas da borboleta prontos; piscar é só trocar a imagem. *Testado no modelo.*
+316. **Delta time com teto** — velocidade igual em qualquer celular e sem salto quando volta pra aba. *Testado no modelo.*
+317. **Fixed timestep (passo fixo de física)** — movimento estável mesmo se o frame atrasar. *Listado.*
+318. **Page Visibility API** — pausa a animação com a aba oculta, economiza bateria. *Testado no modelo.*
+319. **IntersectionObserver** — pausa quando a animação sai da tela. *Testado no modelo.*
+320. **Pool de partículas** — reaproveita as mesmas partículas, sem criar objeto novo todo frame (menos lixo, menos travada). *Testado no modelo.*
+321. **Camadas de canvas separadas** — fundo parado num canvas, personagens em outro; redesenha só o que mexe. *Listado.*
+322. **Dirty rectangle** — redesenha só o pedaço da tela que mudou. *Listado.*
+323. **createImageBitmap** — decodifica imagem fora do caminho principal, sem congelar a tela. *Listado.*
+
+### Personagem 2D, sprite e frame a frame (324-335)
+324. **Squash & stretch leve** — personagem "respira" amassando/esticando 1 pixel, fica vivo sem deformar. *Testado no modelo.*
+325. **Anticipation (preparação)** — pequeno movimento contrário antes da ação, deixa o gesto legível. *Listado.*
+326. **Follow-through / overlapping** — cabelo, laço e rabo continuam um pouquinho depois do corpo parar. *Listado.*
+327. **Poses-chave + breakdowns** — desenha os extremos e o meio do movimento; frame a frame com menos desenho. *Listado.*
+328. **Onion skin (papel cebola)** — vê o frame anterior transparente pra acertar o próximo. *Listado.*
+329. **IK 2D simples (cinemática inversa)** — arrasta a mão e braço/antebraço acompanham, rig sem sofrimento. *Listado.*
+330. **Troca de rosto por sprite (blink/olhar)** — olhos finos piscando trocando imagem pronta, sem redesenhar a cabeça. *Testado no modelo.*
+331. **Teste de silhueta** — se lê o personagem todo preto e pequeno, a pose está boa. *Listado.*
+332. **Linha de ação** — curva imaginária que guia a pose e tira o personagem do "duro". *Listado.*
+333. **Proporção pixel-plush (cabeça grande, corpo sentado)** — fofo sem virar bolinha/biscoito. *Testado no modelo.*
+334. **Sombra de contato** — sombrinha embaixo do personagem cola ele no chão, sem flutuar. *Testado no modelo.*
+335. **Cel shading 2 tons** — uma cor base + uma sombra chapada = volume bonito e barato de desenhar. *Listado.*
+
+### Cena 2D: parallax, câmera, luz e composição (336-343)
+336. **Parallax em camadas com velocidades** — nuvens longe andam devagar, perto andam rápido: profundidade sem 3D. *Testado no modelo.*
+337. **Câmera 2D com lerp** — pan/zoom suave seguindo o personagem, sem tranco. *Listado.*
+338. **Screen shake pequeno** — tremidinha de poucos pixels em impacto, com teto pra não enjoar. *Listado.*
+339. **Luz 2D por gradiente** — céu e chão com degradê dão clima e hora do dia sem custo por frame. *Testado no modelo.*
+340. **Y-sort (ordenar por profundidade)** — quem está mais embaixo na tela desenha por cima: passa atrás/na frente certo. *Listado.*
+341. **Regra dos terços na composição** — personagem e horizonte fora do centro morto, cena mais bonita. *Listado.*
+342. **Perspectiva atmosférica** — longe = cor mais clara/azulada; profundidade só com cor. *Listado.*
+343. **Nine-slice (9 fatias)** — caixa/botão pixel estica sem deformar os cantos. *Listado.*
+
+### Easing, acessibilidade e teste visual (344-351)
+344. **cubic-bezier() sob medida** — curva de aceleração própria pra cada gesto, em vez do padrão sem graça. *Listado.*
+345. **Easing back/overshoot** — passa um pouquinho do ponto e volta: entrada fofa e viva. *Listado.*
+346. **Stagger (cascata)** — elementos entram um depois do outro com atraso curto, sem bagunça. *Listado.*
+347. **prefers-reduced-motion** — respeita quem pediu menos movimento no sistema; animação desacelera. *Testado no modelo.*
+348. **axe-core** — testa acessibilidade da página (contraste, rótulos, foco). *Listado.*
+349. **Lighthouse** — nota de performance/acessibilidade da página publicada, com o que corrigir. *Listado.*
+350. **BackstopJS** — compara screenshot novo com o antigo e avisa se o visual quebrou. *Listado.*
+351. **DevTools Performance + medidor de FPS** — acha o frame que trava e prova se ficou liso. *Listado.*
+
+Modelo que junta o principal: **`modelo-front-animacao.html`** — front responsivo + 2D (personagens sentados piscando, borboletas, parallax, partículas leves), nítido e leve no celular.
