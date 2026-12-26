@@ -1,0 +1,28 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modelo luz e cor pixel</title><style>html,body{margin:0;height:100%;background:#020617;overflow:hidden}body{display:grid;place-items:center}canvas{width:min(100vw,56.25dvh);height:min(177.78vw,100dvh);display:block;image-rendering:pixelated}</style></head><body><canvas id="c" width="270" height="480"></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d');x.imageSmoothingEnabled=false;const q=new URLSearchParams(location.search);let forced=q.has('t')?+q.get('t'):null,start=performance.now();
+function R(a,b,w,h,col){x.fillStyle=col;x.fillRect(a|0,b|0,w|0,h|0)}function T(s,a,b,col='#fff',size=10){x.fillStyle=col;x.font='bold '+size+'px monospace';x.fillText(s,a,b)}
+function mix(a,b,k){let A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16);let r=((A>>16)*(1-k)+(B>>16)*k)|0,g=(((A>>8)&255)*(1-k)+((B>>8)&255)*k)|0,bl=((A&255)*(1-k)+(B&255)*k)|0;return `rgb(${r},${g},${bl})`}
+function orb(cx,cy,r,base,light,shadow,angle,mat,t){for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){let d=i*i+j*j;if(d>r*r)continue;let nx=i/r,ny=j/r,nz=Math.sqrt(Math.max(0,1-d/(r*r)));let lx=Math.cos(angle),ly=-.65;let diff=Math.max(0,nx*lx+ny*ly+nz*.55);let spec=Math.pow(Math.max(0,nx*(lx-.25)+ny*(ly-.25)+nz*.8),mat==='metal'?28:mat==='glass'?18:6);
+ let col=diff<.22?shadow:diff<.48?mix(shadow,base,.55):diff<.78?base:mix(base,light,.65);if(spec>.48)col=mat==='glass'?'#ffffff':mix(light,'#ffffff',.75);
+ if(mat==='fur'&&((i*7+j*11)%13===0))col=mix(col,shadow,.35);if(mat==='stone'&&((i+j*3)%17===0))col=mix(col,'#111827',.3);R(cx+i,cy+j,1,1,col)}
+ // rim light opposite / bounce
+ for(let a=-1.2;a<1.2;a+=.08){let px=cx+Math.cos(a+angle+2.6)*r,py=cy+Math.sin(a+angle+2.6)*r;R(px,py,2,2,'rgba(125,211,252,.8)')}
+ ellipseShadow(cx,cy+r+8,r*.85,7)}
+function ellipseShadow(cx,cy,rx,ry){for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++)if(i*i/(rx*rx)+j*j/(ry*ry)<=1)R(cx+i,cy+j,1,1,'rgba(0,0,0,.35)')}
+function draw(t){let g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#0f172a');g.addColorStop(.65,'#312e81');g.addColorStop(1,'#581c87');x.fillStyle=g;x.fillRect(0,0,270,480);
+ for(let i=0;i<90;i++)R((i*61)%270,(i*97)%450,1,1,i%7?'#bfdbfe':'#fff');
+ let ang=-.8+Math.sin(t*.55)*.55;let lx=135+Math.cos(ang)*105,ly=105+Math.sin(ang)*38;
+ // light rays / god-ray wedges
+ x.globalAlpha=.13;x.fillStyle='#fde68a';x.beginPath();x.moveTo(lx,ly);x.lineTo(35,285);x.lineTo(235,285);x.closePath();x.fill();x.globalAlpha=1;
+ for(let r=18;r>3;r-=4){x.globalAlpha=.08;x.fillStyle='#facc15';x.beginPath();x.arc(lx,ly,r,0,7);x.fill()}x.globalAlpha=1;R(lx-4,ly-4,8,8,'#fff7cc');
+ T('LUZ E COR PIXEL',48,30,'#fde68a',16);T('luz gira: sombra acompanha',42,49,'#dbeafe',10);
+ orb(58,185,38,'#ef476f','#ffd6e0','#4a0e2e',ang,'matte',t);orb(135,185,42,'#38bdf8','#e0f2fe','#172554',ang,'glass',t);orb(214,185,38,'#f59e0b','#fef3c7','#451a03',ang,'metal',t);
+ T('fosco       vidro       metal',35,252,'#e0e7ff',10);
+ orb(58,330,34,'#a78bfa','#ede9fe','#2e1065',ang,'fur',t);orb(135,330,34,'#94a3b8','#f8fafc','#1e293b',ang,'stone',t);orb(214,330,34,'#34d399','#d1fae5','#022c22',ang,'matte',t);
+ T('pelo        pedra       folha',38,390,'#e0e7ff',10);
+ // temperature / hue-shift ramps
+ let warm=['#2b0a1e','#6d1239','#b51f5c','#ef476f','#ff9e6d','#ffe8b3'],cool=['#020617','#172554','#155e75','#0891b2','#67e8f9','#ecfeff'];
+ warm.forEach((col,i)=>R(18+i*20,418,17,18,col));cool.forEach((col,i)=>R(148+i*20,418,17,18,col));T('sombra fria -> luz quente',48,458,'#fff',10);T('rim azul separa do fundo',48,474,'#bae6fd',9);
+}
+function frame(now){let t=forced===null?(now-start)/1000:forced;draw(t);if(forced===null)requestAnimationFrame(frame)}requestAnimationFrame(frame);
+</script></body></html>

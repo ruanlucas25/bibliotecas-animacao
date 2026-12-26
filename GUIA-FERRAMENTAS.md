@@ -60,3 +60,12 @@ Playwright, HTML+CSS pixel art, JavaScript (base de tudo).
 - **Melhores ferramentas de personagem (já na lista):** Pixelorama/LibreSprite/Besprited (desenhar com onion skin, tags idle/blink e paleta indexada), Aseprite/Piskel (sprite), Lospec (paleta), Baipix (componentes reutilizáveis no navegador), PixiEditor (nós procedurais), Spine/DragonBones/Rive (rig quando sair do frame-by-frame), Atlas Packer (pivot na base + extrude contra costura).
 - **Novas distintas (774-785):** Pixgen (lint de pixel órfão), SpriteBuddy (timing por frame), idle-web-animation (camadas full-canvas + pivôs), Zoro-avatar (springs de plush), dotomata (blink overlay), sprite-forge (snap de grade em Python), oneko.js (máquina de estados idle), ZzSprite (variantes por seed), pixel-agents (manifesto JSON), Inochi2D (mesh, futuro não-pixel), subpixel por troca de tom e cels propagadas (testado no modelo v2).
 - Contagem atual: **785 itens numerados** no README. Os 12 novos estão listados/pesquisados, exceto cels propagadas, testado no modelo; nenhuma biblioteca foi baixada/instalada.
+
+## Expansão acima de 1000 (26/12/2026, itens 786-1038)
+- Pesquisa em GitHub, web e Instagram público: **421 candidatos avaliados**, **253 itens novos distintos** e **168 descartados** por duplicidade, subfunção, licença, manutenção ou foco.
+- Categorias: desenho pixel/cor/luz/textura **62**; movimento/física/partículas/câmera/efeitos **65**; programação/front/performance/testes/acessibilidade/publicação **64**; vídeo/áudio/tipografia/código animado/fluxo **62**.
+- Contagem atual: **1038 itens numerados** no README. Dos 253 novos, **229 estão apenas listados** e **24 testados** nos modelos novos; nenhuma biblioteca de terceiros foi instalada e nenhum código/arte foi copiado.
+- **modelo-desenho-pixel.html:** silhueta, estudo de valor, cor, construção, proporção, dither/textura e rampa.
+- **modelo-luz-cor-pixel.html:** luz móvel, terminator, rim light, materiais e temperatura de cor.
+- **modelo-movimento-performance.html:** timeline por fases, antecipação, arco, squash/stretch, ghost frames, easing, pool de partículas e orçamento de performance.
+- Regra continua: item listado é referência pesquisada, não ferramenta instalada; conferir licença e reimplementar a técnica com código próprio.
