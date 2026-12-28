@@ -1,0 +1,218 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modelo Coelho Correndo Pixel</title>
+<!-- Modelo reutilizável (biblioteca de animação): coelho pixel correndo em volta.
+     Ferramentas: ciclo de corrida preso à distância percorrida (patinha não
+     desliza), antecipação/agachamento, estica no ar e achata no pouso,
+     orelhas/rabinho/bigodes com atraso (follow-through), sombra que encolhe
+     e clareia com a altura, poeirinha e graminha no pouso, inclinação nas
+     curvas, faixas (lanes) e velocidades/passadas variadas por coelho.
+     Uso: copie rabbits/drawRabbit e troque a rota (pts) pela sua cena. -->
+<style>html,body{margin:0;height:100%;background:#8fd4ff;overflow:hidden}canvas{display:block;width:100dvw;height:100dvh;image-rendering:pixelated}</style></head>
+<body><canvas id="c" width="540" height="960"></canvas><script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+function px(a,b,w,h,c){x.fillStyle=c;x.fillRect(Math.round(a)*2,Math.round(b)*2,Math.round(w)*2,Math.round(h)*2)}
+function ell(cx,cy,rx,ry,c){x.fillStyle=c;for(let j=-ry;j<=ry;j++){const w=rx*Math.sqrt(Math.max(0,1-j*j/(ry*ry)));x.fillRect(Math.round(cx-w)*2,Math.round(cy+j)*2,Math.max(1,Math.round(w*2))*2,2)}}
+function circ(cx,cy,r,c){ell(cx,cy,r,r,c)}
+function line(x1,y1,x2,y2,c,t=1){const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);for(let i=0;i<=n;i++)px(x1+(x2-x1)*i/n-t/2,y1+(y2-y1)*i/n-t/2,t,t,c)}
+function poly(pts,c){const ys=pts.map(p=>p[1]);for(let yy=Math.min(...ys);yy<=Math.max(...ys);yy++){let xs=[];for(let i=0;i<pts.length;i++){const[a,b]=pts[i],[d,e]=pts[(i+1)%pts.length];if((yy>=b&&yy<e)||(yy>=e&&yy<b))xs.push(a+(d-a)*(yy-b)/(e-b))}if(xs.length>=2)px(Math.min(...xs),yy,Math.max(...xs)-Math.min(...xs),1,c)}}
+// ===== Coelhinhos correndo ao redor do piquenique (v72) =====
+// Ferramentas de movimento usadas aqui (reutilizáveis, ver
+// modelo-coelho-correndo-pixel.html): ciclo de corrida preso à distância
+// percorrida (patinha não desliza no chão), antecipação/agachamento antes
+// do salto, estica no ar e achata no pouso, orelhas e rabinho com atraso
+// (follow-through), sombra que encolhe/clareia com a altura, poeirinha e
+// graminha no pouso/impulso, inclinação nas curvas e velocidades variadas.
+const rabbits=[
+ {off:0,    speed:.94, stride:30, hop:6.4, lane:-2.5, body:'#ffffff',shade:'#f3d9e8',ear:'#ffb7d5',ink:'#7a5268',cheek:'rgba(255,111,165,.55)'},
+ {off:2.094,speed:1.06,stride:35, hop:7.6, lane:2.5,  body:'#ffe3c2',shade:'#eebd8f',ear:'#ffb3a7',ink:'#7a4a32',cheek:'rgba(255,143,120,.5)'},
+ {off:4.189,speed:1.0, stride:32, hop:7.0, lane:0,    body:'#e6e2f5',shade:'#c9c2e8',ear:'#ffb7d5',ink:'#5d5578',cheek:'rgba(255,143,171,.5)'}
+];
+// Rota arredondada seguindo o formato da toalha, sempre pela grama:
+// atrás no topo, pelas laterais e na frente abaixo dos bolos.
+const rabbitRoute=(()=>{
+ const pts=[[45,150],[225,150],[252,205],[252,330],[225,400],[45,400],[18,330],[18,205]];
+ const samples=[];
+ for(let i=0;i<pts.length;i++){
+  const p0=pts[(i+pts.length-1)%pts.length],p1=pts[i],
+        p2=pts[(i+1)%pts.length],p3=pts[(i+2)%pts.length];
+  for(let j=0;j<48;j++){const u=j/48,u2=u*u,u3=u2*u;
+   samples.push([
+    .5*((2*p1[0])+(-p0[0]+p2[0])*u+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*u2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*u3),
+    .5*((2*p1[1])+(-p0[1]+p2[1])*u+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u3)
+   ])}}
+ const lengths=[0];let total=0;
+ for(let i=1;i<=samples.length;i++){const a=samples[i-1],b=samples[i%samples.length];
+  total+=Math.hypot(b[0]-a[0],b[1]-a[1]);lengths.push(total)}
+ return {samples,lengths,total};
+})();
+function rabbitPoint(distance){
+ const {samples,lengths,total}=rabbitRoute;
+ let d=((distance%total)+total)%total;
+ let lo=0,hi=lengths.length-1;
+ while(lo<hi){const mid=(lo+hi)>>1;if(lengths[mid+1]<d)lo=mid+1;else hi=mid}
+ const a=samples[lo%samples.length],b=samples[(lo+1)%samples.length];
+ const seg=Math.max(.001,lengths[lo+1]-lengths[lo]),u=(d-lengths[lo])/seg;
+ return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+}
+const clamp01=v=>Math.max(0,Math.min(1,v));
+function rabbitState(cfg,t){
+ // velocidade própria de cada coelhinho; leve respiro de ritmo na volta
+ const base=t*(rabbitRoute.total/11)*cfg.speed
+   +cfg.off/(Math.PI*2)*rabbitRoute.total;
+ const distance=base+Math.sin(base/rabbitRoute.total*Math.PI*4+cfg.off)*4;
+ const [px0,py0]=rabbitPoint(distance);
+ const [ax,ay]=rabbitPoint(distance-7),[bx2,by2]=rabbitPoint(distance+7);
+ const tx=bx2-ax,ty=by2-ay,tl=Math.hypot(tx,ty)||1;
+ const dir=tx>=0?1:-1;
+ // faixa própria (lane) perpendicular à rota: não correm todos no mesmo trilho
+ const bx=px0+(-ty/tl)*cfg.lane, by=py0+(tx/tl)*cfg.lane;
+ // curvatura da rota -> inclinação do corpinho nas curvas
+ const [cx2,cy2]=rabbitPoint(distance+20);
+ const cross=(tx*(cy2-by2)-ty*(cx2-bx2))/Math.max(1,tl*20);
+ const lean=Math.max(-.16,Math.min(.16,cross*dir*1.4));
+ // ciclo preso à distância: a patinha acompanha o chão sem deslizar
+ const phase=distance/cfg.stride*Math.PI*2;
+ return {cfg,bx,by,dir,lean,slope:ty/tl,
+         scale:.85+clamp01((by-150)/250)*.75,phase,t};
+}
+function drawRabbit(st){
+ const {cfg,bx,by,dir,scale:s,phase:p,lean,slope,t}=st;
+ // --- fases do salto: antecipação (agacha) -> ar (estica) -> pouso (achata)
+ const air=Math.max(0,Math.sin(p));                 // 0 no chão, 1 no topo
+ const airE=Math.pow(air,.78);
+ const crouch=Math.pow(Math.max(0,Math.sin(p+Math.PI*.82)),3); // antes de saltar
+ const land =Math.pow(Math.max(0,Math.sin(p-Math.PI*.18)),6)*(1-air); // impacto
+ const hop=airE*cfg.hop*s;
+ const stretch=1+airE*.13-crouch*.10-land*.07;      // comprime/estica no eixo do corpo
+ const squash =1-airE*.07+crouch*.13+land*.10;      // achata ao agachar/pousar
+ const bob=(crouch*2.2+land*1.4)*s;                 // corpinho desce no agachamento
+ const groundY=by,cy=by-hop+bob;
+ // inclinação: sobe o focinho ao saltar, abaixa ao pousar + curva + ladeira
+ const pitch=dir*(Math.cos(p)*.085*airE+lean*.55)+slope*.10;
+ const cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const P=(dx,dy)=>{const lx=dir*dx*s*stretch,ly=dy*s*squash;
+   return [bx+lx*cp-ly*sp,cy+lx*sp+ly*cp]};
+ const E=(dx,dy,rx,ry,c)=>{const q=P(dx,dy);ell(q[0],q[1],rx*s*stretch,ry*s*squash,c)};
+ const C=(dx,dy,r,c)=>E(dx,dy,r,r,c);
+ const L=(x1,y1,x2,y2,c,w=1)=>{const a=P(x1,y1),b=P(x2,y2);line(a[0],a[1],b[0],b[1],c,w*s)};
+ const PG=(pts,c)=>poly(pts.map(([dx,dy])=>P(dx,dy)),c);
+ // --- sombra: encolhe, clareia e desloca conforme a altura do pulo
+ x.globalAlpha=.34-airE*.17;
+ ell(bx+dir*airE*3*s,groundY+1.6*s,(16-airE*5.5)*s,(3.6-airE*1.3)*s,'#1e5a28');
+ x.globalAlpha=1;
+ // --- poeirinha e graminha levantando no impulso/pouso (determinístico)
+ const dustAge=((p/(Math.PI*2))%1+1)%1; // 0 = instante do pouso/impulso
+ if(dustAge<.42){
+  for(let i=0;i<6;i++){
+   const age=dustAge/.42,spread=(i-2.5)*2.6;
+   const dx=bx-dir*(9+age*(13+i*2.2))*s+spread*s*.6;
+   const dy=groundY-(1.5+Math.sin(age*Math.PI)*(3.5+i*.7))*s;
+   x.globalAlpha=(1-age)*.5;
+   ell(dx,dy,(2.2+age*3.4)*s,(1.5+age*2.1)*s,i%2?'#e8dcc0':'#f4ecd8');
+   x.globalAlpha=(1-age)*.75;
+   const gx=bx-dir*(7+age*10)*s+spread*s;
+   line(gx,groundY,gx-dir*(2+age*4)*s,groundY-(3.5+((i*7)%3)-age*2)*s,
+        i%2?'#57b84a':'#83d96b',1.1*s);
+  }
+  x.globalAlpha=1;
+ }
+ // --- patinhas com joelho: galope (traseiras juntas, dianteiras juntas,
+ //     meio ciclo defasadas), cada par com leve defasagem entre si
+ const leg=(hipX,hipY,ph,front,far)=>{
+  const reach=front?7.2:8.2;
+  const footX=hipX+Math.cos(ph)*reach;
+  const lift=Math.max(0,Math.sin(ph))*(front?5.2:6.2)+airE*(front?2.4:1.2);
+  const footY=-1.2-lift+crouch*1.6;
+  // joelho/calcanhar no meio, empurrado para trás (traseira) ou frente
+  const kneeX=(hipX+footX)/2+(front?2.6:-3.4)*(0.5+0.5*Math.sin(ph));
+  const kneeY=(hipY+footY)/2+2.2-Math.max(0,Math.sin(ph))*2.4;
+  const inkC=far?cfg.shade:cfg.ink, bodyC=far?cfg.shade:cfg.body;
+  L(hipX,hipY,kneeX,kneeY,inkC,front?4.2:5.2);
+  L(hipX,hipY-.7,kneeX,kneeY-.7,bodyC,front?2.9:3.8);
+  L(kneeX,kneeY,footX,footY-1.6,inkC,3.6);
+  L(kneeX,kneeY-.6,footX,footY-2.2,bodyC,2.4);
+  // pezinho comprido de coelho, apontando na direção da corrida
+  const toe=2.4+Math.max(0,-Math.cos(ph))*1.6;
+  E(footX+toe*.6,footY-1.1,5.4,2.5,inkC);
+  E(footX+toe*.6,footY-1.8,4.7,2.0,far?cfg.body:'#ffffff');
+  L(footX+toe+2.2,footY-2.7,footX+toe+2.2,footY-.3,'rgba(90,60,80,.45)',.8);
+ };
+ const hind=p, front=p+Math.PI; // galope: impulso atrás, recepção na frente
+ leg(-7.5,-8.5,hind+.38,false,true);
+ leg(7,-8.5,front+.38,true,true);
+ // --- rabinho fofo com atraso (sobe depois do corpo, desce depois)
+ const tailLag=Math.sin(p-1.05)*2.6, tailSquash=1+Math.sin(p-1.05)*.14;
+ C(-14.5,-13+tailLag*.55,5.3*tailSquash,cfg.ink);
+ C(-14.8,-13.8+tailLag*.55,4.5*tailSquash,'#ffffff');
+ C(-16.3,-15.4+tailLag*.7,2.4,'#ffffff');C(-12.9,-11+tailLag*.45,2.1,cfg.shade);
+ // --- corpinho de lado, barriguinha clara e sombreamento
+ E(0,-13,15.5,9.6,cfg.ink);E(-.4,-13.8,14.6,8.9,cfg.body);
+ E(3.5,-10.2,10.5,5.8,cfg.shade);E(-3,-16.8,9.5,4.7,'rgba(255,255,255,.72)');
+ E(5.5,-9.2,7.2,3.8,'#ffffff');
+ // manchinha suave no lombo, acompanhando o estica/achata
+ E(-6.5,-17.5,5.2,3.1,cfg.shade);
+ // patinhas do lado de cá, por cima do corpo
+ leg(-6,-8.5,hind,false,false);
+ leg(8.5,-8.5,front,true,false);
+ // --- orelhas compridas com atraso: voam para trás no salto, a ponta
+ //     chega depois da base (follow-through em dois tempos)
+ [-1,1].forEach((side,i)=>{
+   const lag=Math.sin(p-0.95-i*.45), lagTip=Math.sin(p-1.65-i*.45);
+   const baseX=10.5+side*2.2,baseY=-25.5;
+   const tipX=baseX-10.5-i*2.4+lag*2.0-airE*2.6;
+   const tipY=baseY-14.5+i*2.4+lagTip*3.1+crouch*2.2;
+   const midX=(baseX+tipX)/2-1.6+lag*1.2, midY=(baseY+tipY)/2+lagTip*1.1;
+   PG([[baseX-3.4,baseY+1],[midX-2.6,midY],[tipX-2.2,tipY],[tipX+2.8,tipY+1.2],
+       [midX+2.8,midY+1],[baseX+3.4,baseY+1.4]],cfg.ink);
+   PG([[baseX-2.3,baseY],[midX-1.7,midY],[tipX-1.2,tipY+1.4],[tipX+1.9,tipY+2.2],
+       [midX+1.9,midY+.8],[baseX+2.3,baseY+.8]],i?cfg.shade:cfg.body);
+   PG([[baseX-1,baseY-1.2],[midX-.8,midY-.4],[tipX-.2,tipY+3.4],[tipX+1.2,tipY+3.8],
+       [midX+1,midY+.4],[baseX+1.1,baseY-.6]],cfg.ear);
+ });
+ // --- cabecinha com balancinho próprio, focinho e carinha
+ const headBob=Math.sin(p-.55)*1.1;
+ E(12,-20+headBob,9.6,8.6,cfg.ink);E(12,-20.8+headBob,8.8,7.9,cfg.body);
+ E(17.6,-17.4+headBob,5.6,4.7,cfg.body);E(19.8,-18.2+headBob,3.5,2.9,'#ffffff');
+ E(8.4,-24.6+headBob,4.8,2.8,'rgba(255,255,255,.8)');
+ E(14.8,-15.2+headBob,3.8,2.2,cfg.cheek);
+ // olhinho piscando de vez em quando, cada coelhinho no seu tempo
+ const blinkPhase=((t*.23+cfg.off)%1+1)%1;
+ if(blinkPhase<.035){L(13.2,-21.4+headBob,16,-21.4+headBob,'#33262e',1.1)}
+ else{C(14.6,-21.6+headBob,1.65,'#33262e');
+   const q=P(14.1,-22.3+headBob);px(q[0]-.55*s,q[1]-.55*s,1.15*s,1.15*s,'#fff')}
+ L(12.8,-24+headBob,15.6,-24.8+headBob,cfg.ink,.9);
+ C(22.2,-18.6+headBob,1.55,'#ff5c9e');
+ {const q=P(21.7,-19.3+headBob);px(q[0]-.5*s,q[1]-.5*s,1*s,1*s,'#fff')}
+ L(21.8,-17+headBob,19.6,-15.4+headBob,cfg.ink,.9);
+ L(19.6,-15.4+headBob,17.8,-16.2+headBob,cfg.ink,.85);
+ // bigodinhos balançando com o vento da corrida
+ const whisk=Math.sin(p-1.3)*.9;
+ L(19,-16.8+headBob,24.8,-15.8+headBob+whisk,'rgba(90,60,80,.55)',.75);
+ L(19,-15.2+headBob,24.2,-13.4+headBob+whisk,'rgba(90,60,80,.45)',.75);
+ // topetinho entre as orelhas, com atraso
+ const tuft=Math.sin(p-1.2)*1.3;
+ PG([[7.5,-27+headBob],[10.5+tuft,-30.5+headBob],[12,-27.2+headBob],
+     [14.5+tuft,-30+headBob],[15.2,-26.4+headBob],[10.5,-25.4+headBob]],cfg.body);
+}
+function drawRabbits(t,front){
+ rabbits.map(cfg=>rabbitState(cfg,t))
+  .filter(st=>front?st.by>=250:st.by<250)
+  .sort((a,b)=>a.by-b.by)
+  .forEach(drawRabbit);
+}
+
+function draw(t){
+ px(0,0,270,180,'#9fe0ff');px(0,180,270,300,'#5cb84e');
+ for(let i=0;i<10;i++)px(0,180+i*30,270,15,i%2?'#55ad47':'#67c255');
+ for(let i=0;i<420;i++){const gx=(i*41)%270,gy=186+(i*67)%288;
+   px(gx,gy,1.7,2.6,['rgba(255,255,190,.35)','rgba(20,90,35,.30)','rgba(150,235,120,.45)'][i%3])}
+ ell(135,278,86,104,'rgba(35,90,40,.25)');ell(135,275,82,100,'#7ed37a');
+ drawRabbits(t,false);
+ // tronco/flores no centro para mostrar a passagem por trás e pela frente
+ px(128,215,14,72,'#7a4e2b');circ(135,190,52,'#ff8fab');circ(105,205,34,'#ffb3c6');circ(165,205,34,'#ff5c8a');circ(135,168,34,'#ffd6e8');
+ drawRabbits(t,true);
+}
+let start=performance.now(),paused=false;
+function frame(now){if(!paused)draw(((now-start)/1000)%24);requestAnimationFrame(frame)}
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(6)}else requestAnimationFrame(frame);
+window.__drawAt=s=>draw(s);
+</script></body></html>
