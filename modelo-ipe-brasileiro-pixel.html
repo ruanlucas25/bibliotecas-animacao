@@ -1,0 +1,44 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Modelo Ipê Brasileiro Pixel</title>
+<style>html,body{margin:0;height:100%;background:#bfe8ff;overflow:hidden}canvas{display:block;width:100dvw;height:100dvh;image-rendering:pixelated}</style></head>
+<body><canvas id="c" width="540" height="960"></canvas><script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+// grade pixel 270x480, cada célula = 2px no canvas (escala inteira, nítido)
+const W=270,H=480;let seed=20261228;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+const R=(a,b)=>a+rnd()*(b-a);
+function px(a,b,w,h,c){x.fillStyle=c;x.fillRect(Math.round(a)*2,Math.round(b)*2,Math.round(w)*2,Math.round(h)*2)}
+function ell(cx,cy,rx,ry,c){x.fillStyle=c;for(let j=-ry;j<=ry;j++){const w=rx*Math.sqrt(Math.max(0,1-j*j/(ry*ry)));x.fillRect(Math.round(cx-w)*2,Math.round(cy+j)*2,Math.max(1,Math.round(w*2))*2,2)}}
+function circ(cx,cy,r,c){ell(cx,cy,r,r,c)}
+function ring(cx,cy,rx,ry,c,t=1){for(let a=0;a<Math.PI*2;a+=.035)px(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry,t,t,c)}
+function line(x1,y1,x2,y2,c,t=1){const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);for(let i=0;i<=n;i++)px(x1+(x2-x1)*i/n-t/2,y1+(y2-y1)*i/n-t/2,t,t,c)}
+function tri(x1,y1,x2,y2,x3,y3,c){const miny=Math.min(y1,y2,y3),maxy=Math.max(y1,y2,y3);for(let yy=miny;yy<=maxy;yy++){let xs=[];[[x1,y1,x2,y2],[x2,y2,x3,y3],[x3,y3,x1,y1]].forEach(([a,b,d,e])=>{if((yy>=b&&yy<e)||(yy>=e&&yy<b))xs.push(a+(d-a)*(yy-b)/(e-b))});if(xs.length>=2)px(Math.min(...xs),yy,Math.max(...xs)-Math.min(...xs),1,c)}}
+function poly(pts,c){const ys=pts.map(p=>p[1]);for(let yy=Math.min(...ys);yy<=Math.max(...ys);yy++){let xs=[];for(let i=0;i<pts.length;i++){const[a,b]=pts[i],[d,e]=pts[(i+1)%pts.length];if((yy>=b&&yy<e)||(yy>=e&&yy<b))xs.push(a+(d-a)*(yy-b)/(e-b))}if(xs.length>=2)px(Math.min(...xs),yy,Math.max(...xs)-Math.min(...xs),1,c)}}
+// dados semeados (reprodutível)
+const grass=[],flowers=[],petals=[],canopy=[],roses=[];
+for(let i=0;i<700;i++)grass.push([R(0,270),R(252,478),R(2,5),['#57b84a','#6fca58','#43963c','#83d96b'][i%4]]);
+for(let i=0;i<90;i++)flowers.push([R(2,268),R(262,474),['#fff','#ffd7ec','#fff3a6','#ffb3d9'][i%4]]);
+for(let i=0;i<46;i++)petals.push({x:R(120,270),y:R(40,470),s:R(.55,1.25),p:R(0,6.28),c:['#ffd83d','#ffcf1f','#ffe873','#f7b731'][i%4]});
+for(let i=0;i<260;i++){const a=R(0,6.28),r=Math.sqrt(rnd());canopy.push([205+Math.cos(a)*r*72,92+Math.sin(a)*r*58,R(4,9),['#ffcf1f','#ffd83d','#ffe873','#f7b731','#fff0a0'][i%5]])}
+for(let i=0;i<70;i++)roses.push([i%2?R(2,52):R(218,268),R(392,468),['#e83e6b','#ff5c8a','#c21847','#ff8fab'][i%4]]);
+const stars=[];for(let i=0;i<36;i++)stars.push([R(8,262),R(238,452),R(0,6.28)]);
+function ipe(t){ // ipê brasileiro amarelo: tronco, galhos, copa florida
+ poly([[224,338],[232,210],[240,210],[246,338]],'#6d4525');poly([[228,338],[234,214],[238,214],[240,338]],'#8a5a33');
+ for(let i=0;i<26;i++)px(227+(i*7)%16,225+i*4,2,5,'#54331a');
+ const branches=[[234,225,190,150],[235,215,225,130],[236,220,262,145],[234,235,175,185],[237,230,268,190],[235,205,205,120]];
+ branches.forEach(([a,b,c,d])=>{line(a,b,c,d,'#6d4525',5);line(a,b,c,d,'#8a5a33',2)});
+ // copa em camadas: sombra, massa, flores, brilho
+ canopy.forEach(([cx,cy,r])=>circ(cx+3,cy+5,r,'#e39a00'));
+ canopy.forEach(([cx,cy,r,c])=>circ(cx,cy,r,c));
+ canopy.forEach(([cx,cy,r],i)=>{if(i%3===0){circ(cx-r*.3,cy-r*.3,2.2,'#fff6bf');px(cx,cy,2,2,'#b97a00')}});
+ for(let i=0;i<50;i++){const a=i*2.4,rr=58+(i%5)*5;circ(205+Math.cos(a)*rr,92+Math.sin(a)*rr*.78,3.4,i%2?'#ffe873':'#ffd83d')}
+ for(let i=0;i<70;i++){const bx=175+(i*29)%95,by=118+(i*17)%62;circ(bx,by,3.6,i%2?'#ffd83d':'#ffe873')}
+ // tapete de pétalas
+ for(let i=0;i<130;i++){const pxv=150+(i*37)%120,pyv=332+(i*23)%38;px(pxv,pyv,3,2,i%3?'#ffd83d':'#ffcf1f')}}
+
+function draw(t){const sky=['#aee3ff','#bdeaff','#cff2ff','#e2f7ff','#dff5d8'];sky.forEach((c,i)=>px(0,i*52,270,52,c));
+circ(36,44,16,'#ffd83d');circ(36,44,12,'#ffe873');
+ell(35,262,95,42,'#8ed081');ell(235,258,105,46,'#7cc96f');px(0,252,270,228,'#69bd58');
+ipe(t);grass.forEach(([gx,gy,h,c])=>px(gx,gy,1.6,h,c));
+petals.forEach(p=>{const yy=40+((p.y+t*16*p.s)%430),xx=p.x+Math.sin(t*1.4+p.p)*9-((yy-40)*.08);ell(xx,yy,3.2,2,p.c)});
+}
+let start=performance.now();function frame(now){draw(((now-start)/1000)%24);requestAnimationFrame(frame)}requestAnimationFrame(frame);window.__drawAt=s=>draw(s);
+</script></body></html>
