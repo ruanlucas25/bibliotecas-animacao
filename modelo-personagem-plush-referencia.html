@@ -1,0 +1,212 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Modelo personagem plush referência</title>
+<!-- Ferramenta reutilizável: personagem pixel-plush no modelo do vídeo de referência.
+Proporções: corpo sentadinho compacto, cabeça redonda grande na medida encostada no corpo
+(sem pescoço), bracinhos curtos laterais, pezinhos ovais para frente, costura tracejada,
+olhos finos verticais piscando (plushEye), respiração suave. Troque cores/traits nas funções. -->
+<style>html,body{margin:0;height:100%;background:#bfe8ff;overflow:hidden}canvas{display:block;width:100dvw;height:100dvh;image-rendering:pixelated}</style></head>
+<body><canvas id="c" width="540" height="960"></canvas><script>
+
+const cv=document.getElementById('c'),x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+// grade pixel 270x480, cada célula = 2px no canvas (escala inteira, nítido)
+const W=270,H=480;let seed=20261228;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+const R=(a,b)=>a+rnd()*(b-a);
+function px(a,b,w,h,c){x.fillStyle=c;x.fillRect(Math.round(a)*2,Math.round(b)*2,Math.round(w)*2,Math.round(h)*2)}
+function ell(cx,cy,rx,ry,c){x.fillStyle=c;for(let j=-ry;j<=ry;j++){const w=rx*Math.sqrt(Math.max(0,1-j*j/(ry*ry)));x.fillRect(Math.round(cx-w)*2,Math.round(cy+j)*2,Math.max(1,Math.round(w*2))*2,2)}}
+function circ(cx,cy,r,c){ell(cx,cy,r,r,c)}
+function ring(cx,cy,rx,ry,c,t=1){for(let a=0;a<Math.PI*2;a+=.035)px(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry,t,t,c)}
+function line(x1,y1,x2,y2,c,t=1){const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);for(let i=0;i<=n;i++)px(x1+(x2-x1)*i/n-t/2,y1+(y2-y1)*i/n-t/2,t,t,c)}
+function tri(x1,y1,x2,y2,x3,y3,c){const miny=Math.min(y1,y2,y3),maxy=Math.max(y1,y2,y3);for(let yy=miny;yy<=maxy;yy++){let xs=[];[[x1,y1,x2,y2],[x2,y2,x3,y3],[x3,y3,x1,y1]].forEach(([a,b,d,e])=>{if((yy>=b&&yy<e)||(yy>=e&&yy<b))xs.push(a+(d-a)*(yy-b)/(e-b))});if(xs.length>=2)px(Math.min(...xs),yy,Math.max(...xs)-Math.min(...xs),1,c)}}
+function poly(pts,c){const ys=pts.map(p=>p[1]);for(let yy=Math.min(...ys);yy<=Math.max(...ys);yy++){let xs=[];for(let i=0;i<pts.length;i++){const[a,b]=pts[i],[d,e]=pts[(i+1)%pts.length];if((yy>=b&&yy<e)||(yy>=e&&yy<b))xs.push(a+(d-a)*(yy-b)/(e-b))}if(xs.length>=2)px(Math.min(...xs),yy,Math.max(...xs)-Math.min(...xs),1,c)}}
+// dados semeados (reprodutível)
+const grass=[],flowers=[],petals=[],canopy=[],roses=[];
+for(let i=0;i<700;i++)grass.push([R(0,270),R(252,478),R(2,5),['#57b84a','#6fca58','#43963c','#83d96b'][i%4]]);
+for(let i=0;i<90;i++)flowers.push([R(2,268),R(262,474),['#fff','#ffd7ec','#fff3a6','#ffb3d9'][i%4]]);
+for(let i=0;i<46;i++)petals.push({x:R(178,262),y:R(64,470),s:R(.55,1.25),p:R(0,6.28),c:['#ffd83d','#ffcf1f','#ffe873','#f7b731'][i%4]});
+for(let i=0;i<260;i++){const a=R(0,6.28),r=Math.sqrt(rnd());canopy.push([222+Math.cos(a)*r*37,104+Math.sin(a)*r*42,R(3.2,6.6),['#ffcf1f','#ffd83d','#ffe873','#f7b731','#fff0a0'][i%5]])}
+for(let i=0;i<70;i++)roses.push([i%2?R(2,52):R(218,268),R(392,468),['#e83e6b','#ff5c8a','#c21847','#ff8fab'][i%4]]);
+const stars=[];for(let i=0;i<36;i++)stars.push([R(8,262),R(238,452),R(0,6.28)]);
+
+function blinkAt(t,off){const per=4.3,cyc=Math.floor((t+off)/per),q=(t+off)%per;
+ const one=u=>u<0?0:u<.07?u/.07:u<.11?1:u<.31?1-(u-.11)/.20:0;
+ let b=one(q);if(cyc%2===0)b=Math.max(b,one(q-.44)*.92);return Math.min(1,Math.max(0,b))}
+
+function shadow(cx,cy,rx){ell(cx,cy,rx,5,'rgba(35,90,40,.28)');ell(cx,cy,rx*.68,3.4,'rgba(35,90,40,.25)')}
+
+function stitchArc(cx,cy,rx,ry,c,a0=0,a1=Math.PI*2){for(let a=a0;a<a1;a+=.34)px(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry,1.6,1.1,c)}
+function stitchLine(x1,y1,x2,y2,c){const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));for(let i=0;i<=n;i+=3.4)px(x1+(x2-x1)*i/n,y1+(y2-y1)*i/n,1.7,1.1,c)}
+function tuft(cx,cy,s,c,dir=1){tri(cx,cy,cx+dir*5*s,cy+2*s,cx+dir*1*s,cy+5*s,c);tri(cx,cy+4*s,cx+dir*4.4*s,cy+6*s,cx,cy+8*s,c)}
+function cheekCluster(cx,cy,c){ell(cx,cy,4.6,2.7,c);px(cx-3,cy-1,2,1.4,'rgba(255,255,255,.55)');px(cx+1.6,cy+.6,2.2,1.3,'rgba(232,62,107,.35)')}
+function browArc(cx,cy,w,tilt,c){for(let i=0;i<=8;i++){const u=i/8;px(cx-w+2*w*u,cy-Math.sin(u*Math.PI)*1.6+(u-.5)*tilt,1.15,1,c)}}
+
+// ===== Personagens no modelo plush do vídeo de referência =====
+// Proporções do modelo: corpo sentadinho e compacto, cabeça redonda grande
+// na medida certa encostada no corpo (sem pescoço), bracinhos curtos nas
+// laterais, pezinhos ovais para frente, costura tracejada, carinha simples
+// com olhos finos verticais que piscam e movimento suave de respiração.
+function plushEye(cx,cy,blink,dir=1,lashes=false){
+ const h=Math.max(.6,3.4*(1-blink));
+ ell(cx,cy,1.7+blink*.5,h,'#33262e');
+ if(blink<.7)px(cx-.7,cy-h+1,1.2,1.2,'#fff');
+ if(lashes){line(cx+dir*1.4,cy-h*.7,cx+dir*3.4,cy-h-1.2,'#33262e',1);
+  line(cx+dir*.2,cy-h,cx+dir*1.8,cy-h-1.5,'#33262e',1)}
+ if(blink>=.7)line(cx-2.2,cy,cx+2.2,cy,'#33262e',1.1);
+}
+function plushFeet(cx,base,dx,rx,fill,ink,pad){
+ [-1,1].forEach(s=>{ell(cx+s*dx,base,rx+1.2,6.6,ink);ell(cx+s*dx,base-.8,rx,5.8,fill);
+  ell(cx+s*dx-s*2,base-3,rx*.42,2.2,'rgba(255,255,255,.9)');
+  if(pad)ell(cx+s*dx,base+1.6,rx*.42,2.4,pad);
+  line(cx+s*dx-2.6,base-3.4,cx+s*dx-2.6,base+1,'rgba(160,120,140,.55)',1);
+  line(cx+s*dx+2.6,base-3.4,cx+s*dx+2.6,base+1,'rgba(160,120,140,.55)',1)});
+}
+
+function kitten(cx,cy,t){ // gatinho rosa pequeno, sentado como gato, só pisca
+ shadow(cx,cy+38,22);
+ const g='#ffb7d5',mid='#ff9ec7',d='#e86aa8',deep='#c94f8d',cream='#fff7fb',ink='#8a4a6b';
+ // rabinho enrolado ao lado
+ for(let a=0;a<3.4;a+=.18){const rr=15-a*1.5;circ(cx-15+Math.cos(a+2.4)*rr*.66,cy+29+Math.sin(a+2.4)*6,3.1,(Math.floor(a*3)%2)?d:g)}
+ circ(cx-25,cy+33,3,cream);
+ // corpinho sentadinho compacto
+ ell(cx,cy+24,15.5,13.5,ink);ell(cx,cy+23.4,14.4,12.6,g);
+ ell(cx+7,cy+26,7.5,10,mid);ell(cx,cy+27,8.6,9.6,cream);
+ stitchArc(cx,cy+27,9.4,10.4,'rgba(201,79,141,.55)',.3,Math.PI-.3);
+ // patinhas curtas nas laterais
+ ell(cx-14.5,cy+24,4.6,8,ink);ell(cx+14.5,cy+24,4.6,8,ink);
+ ell(cx-14.5,cy+23.4,3.7,7.2,g);ell(cx+14.5,cy+23.4,3.7,7.2,mid);
+ circ(cx-15.5,cy+31,3.6,ink);circ(cx+15.5,cy+31,3.6,ink);
+ circ(cx-15.5,cy+30.5,2.8,cream);circ(cx+15.5,cy+30.5,2.8,cream);
+ // orelhinhas
+ tri(cx-14,cy-12,cx-5,cy-23,cx-1,cy-8,ink);tri(cx+14,cy-12,cx+5,cy-23,cx+1,cy-8,ink);
+ tri(cx-12.4,cy-12,cx-5.6,cy-20.6,cx-2.6,cy-9.4,g);tri(cx+12.4,cy-12,cx+5.6,cy-20.6,cx+2.6,cy-9.4,mid);
+ tri(cx-10,cy-12.4,cx-6.2,cy-18,cx-4.4,cy-10.6,'#ff5c9e');tri(cx+10,cy-12.4,cx+6.2,cy-18,cx+4.4,cy-10.6,'#ff5c9e');
+ // cabecinha redonda encostada no corpo
+ ell(cx,cy-2,17.5,14.5,ink);ell(cx,cy-2.6,16.4,13.6,g);
+ ell(cx+8,cy,8,11,mid);ell(cx,cy+3,11,8.4,cream);
+ tuft(cx-16.5,cy-4,.8,g,-1);tuft(cx+16.5,cy-4,.8,mid,1);
+ for(let i=-1;i<=1;i++)line(cx+i*5.4,cy-15.6,cx+i*4.6,cy-10.6,d,1.8);
+ ell(cx-11,cy+4.6,3.2,2,'rgba(255,92,158,.45)');ell(cx+11,cy+4.6,3.2,2,'rgba(255,92,158,.45)');
+ const b=blinkAt(t,1.3);plushEye(cx-6.4,cy-4.4,b,-1,true);plushEye(cx+6.4,cy-4.4,b,1,true);
+ tri(cx-1.9,cy+.2,cx+1.9,cy+.2,cx,cy+3,'#ff4f92');px(cx-.8,cy+.4,1.3,.9,'#ffd7e6');
+ for(let a=0;a<=Math.PI;a+=.35){px(cx-3.1+Math.cos(a)*1.7,cy+3.8+Math.sin(a)*1.5,1,1,deep);px(cx+3.1-Math.cos(a)*1.7,cy+3.8+Math.sin(a)*1.5,1,1,deep)}
+ line(cx-9.4,cy+3.4,cx-17.4,cy+2.6,ink,1);line(cx-9.4,cy+6,cx-16.8,cy+7,ink,1);
+ line(cx+9.4,cy+3.4,cx+17.4,cy+2.6,ink,1);line(cx+9.4,cy+6,cx+16.8,cy+7,ink,1);
+ plushFeet(cx,cy+37,8.4,6.4,cream,ink,'#ffb7d5');
+}
+
+function kuromi(cx,cy,t){
+ const base=cy,bob=Math.sin(t*1.7)*.8;cy+=bob;
+ shadow(cx,base+62,33);
+ const ink='#241f2b',hood='#2d2736',hoodHi='#463c55',hoodSh='#1c1823',pink='#ff6fa5',pinkD='#e83e7e';
+ // rabinho de diabinho atrás, balançando
+ const wag=Math.sin(t*2.6)*2.4;
+ for(let i=0;i<=10;i++){const u=i/10;circ(cx-17-u*20,base+50-Math.sin(u*2.1)*10+wag*u,2.5-u*.4,ink)}
+ tri(cx-37,base+37+wag,cx-49,base+29+wag,cx-42,base+46+wag,ink);
+ tri(cx-38.4,base+37+wag,cx-45.4,base+32+wag,cx-41.6,base+43+wag,'#554763');
+ // corpinho branco sentadinho, compacto como no modelo
+ ell(cx,cy+42,18,16.5,ink);ell(cx,cy+41.4,16.8,15.6,'#fff');
+ ell(cx+8.4,cy+44,8,12.6,'#f4e9f0');ell(cx-7.4,cy+37.4,6.4,10.4,'#fff');
+ stitchArc(cx,cy+44,11.6,12.4,'rgba(190,160,180,.75)',.25,Math.PI-.25);
+ // bracinhos curtos nas laterais
+ ell(cx-17.6,cy+40,5.6,10,ink);ell(cx+17.6,cy+40,5.6,10,ink);
+ ell(cx-17.6,cy+39.4,4.6,9.2,'#fff');ell(cx+17.6,cy+39.4,4.6,9.2,'#fff');
+ circ(cx-19,cy+50,4.6,ink);circ(cx+19,cy+50,4.6,ink);
+ circ(cx-19,cy+49.5,3.7,'#fff');circ(cx+19,cy+49.5,3.7,'#fff');
+ // pontas do capuz de bobo, proporcionais à cabeça do modelo
+ tri(cx-9,cy-8,cx-33,cy-30,cx-21,cy+6,ink);tri(cx+9,cy-8,cx+33,cy-30,cx+21,cy+6,ink);
+ tri(cx-9.6,cy-8,cx-30.6,cy-27.6,cx-20,cy+3.6,hood);tri(cx+9.6,cy-8,cx+30.6,cy-27.6,cx+20,cy+3.6,hoodSh);
+ tri(cx-12,cy-8.6,cx-27.6,cy-25.4,cx-19,cy-.6,hoodHi);
+ circ(cx-33,cy-30,4.1,ink);circ(cx+33,cy-30,4.1,ink);
+ circ(cx-34,cy-31.1,1.5,'#5a4d6d');circ(cx+32,cy-31.1,1.5,'#5a4d6d');
+ px(cx-35,cy-32.4,1.5,1.5,'rgba(255,255,255,.75)');px(cx+31,cy-32.4,1.5,1.5,'rgba(255,255,255,.65)');
+ // cabeça redonda do modelo, encostada no corpo/golinha
+ ell(cx,cy+8,25,21.5,ink);ell(cx,cy+7.4,23.8,20.4,hood);
+ ell(cx-9.6,cy-2.6,11,9.6,hoodHi);ell(cx+12.6,cy+10.4,10.4,15.6,hoodSh);
+ stitchArc(cx,cy+7.4,21.8,18.6,'rgba(255,143,171,.42)',Math.PI*1.08,Math.PI*1.72);
+ // rosto branco com topo em coração
+ ell(cx,cy+14.4,19.6,15.4,ink);
+ ell(cx-8,cy+5.6,10.6,8.6,'#fff');ell(cx+8,cy+5.6,10.6,8.6,'#fff');
+ ell(cx,cy+15,18.6,14.4,'#fff');ell(cx+9.6,cy+16.4,8,11.4,'#f7edf3');
+ tri(cx-5,cy-2.6,cx+5,cy-2.6,cx,cy+4.6,hood);
+ tri(cx-3.2,cy-1.8,cx+3.2,cy-1.8,cx,cy+3.2,hoodHi);
+ tuft(cx-18.6,cy+11,.6,'#fff',-1);tuft(cx+18.6,cy+11,.6,'#f7edf3',1);
+ // caveirinha rosa no centro da testa
+ circ(cx,cy-9.6,6.6,ink);px(cx-4.2,cy-6.2,8.4,4,ink);
+ circ(cx,cy-10.1,5.7,pink);px(cx-3.6,cy-6.6,7.2,3.5,pink);
+ ell(cx-1.9,cy-12.8,2.7,1.6,'#ffb3d9');px(cx-4,cy-13.2,1.9,1.4,'#fff');
+ circ(cx-2.3,cy-10.3,1.7,ink);circ(cx+2.3,cy-10.3,1.7,ink);
+ tri(cx-.7,cy-7.6,cx+.7,cy-7.6,cx,cy-5.7,ink);
+ line(cx-2.4,cy-4.4,cx-2.4,cy-3,pinkD,.9);line(cx,cy-4.4,cx,cy-3,pinkD,.9);line(cx+2.4,cy-4.4,cx+2.4,cy-3,pinkD,.9);
+ // carinha simples do modelo: olhos finos com cílios, piscando
+ const b=blinkAt(t,.4);
+ plushEye(cx-8,cy+10.6,b,-1,true);plushEye(cx+8,cy+10.6,b,1,true);
+ ell(cx,cy+14.8,2.6,1.9,ink);ell(cx,cy+14.5,2.1,1.5,pink);px(cx-.9,cy+13.8,1.1,.9,'#fff');
+ ring(cx,cy+18.6,1.55,1.75,ink,1);px(cx-.5,cy+17.7,1,.9,'#fff');
+ tri(cx+1.7,cy+19.3,cx+3.3,cy+19.3,cx+2.5,cy+21.2,'#fff');
+ // golinha pontuda com bolinhas rosa
+ poly([[cx-20.6,cy+25.6],[cx-11,cy+28.6],[cx-6.8,cy+34.6],[cx,cy+29.6],[cx+6.8,cy+34.6],[cx+11,cy+28.6],[cx+20.6,cy+25.6],[cx+14.6,cy+31.6],[cx,cy+32.8],[cx-14.6,cy+31.6]],ink);
+ poly([[cx-17.2,cy+26.8],[cx-10.2,cy+29.4],[cx-6.4,cy+32.6],[cx,cy+28.8],[cx+6.4,cy+32.6],[cx+10.2,cy+29.4],[cx+17.2,cy+26.8],[cx+12,cy+30.6],[cx,cy+31.4],[cx-12,cy+30.6]],hood);
+ [[-20.6,25.6],[20.6,25.6],[-6.8,34.6],[6.8,34.6]].forEach(([dx,dy])=>{circ(cx+dx,cy+dy,3.6,ink);circ(cx+dx,cy+dy-.3,2.9,pink);px(cx+dx-1.4,cy+dy-1.7,1.6,1.6,'#fff')});
+ // pezinhos ovais para frente
+ plushFeet(cx,base+57.4,16.4,12.6,'#fff',ink,null);
+}
+
+function helloKitty(cx,cy,t){
+ const base=cy,bob=Math.sin(t*1.7+1.2)*.8;cy+=bob;
+ shadow(cx,base+62,28);
+ const ink='#3a2f3a',pink='#ff7fab',pinkD='#e83e7e',pinkSh='#ef5f94';
+ // corpinho/macacão rosa sentadinho e compacto, encostado na cabeça
+ ell(cx,cy+42,17.6,16.5,ink);ell(cx,cy+41.4,16.4,15.6,pink);
+ ell(cx+8,cy+44,7.8,12.6,pinkSh);ell(cx-7.4,cy+37.4,6.2,10.4,'#ff9ec0');
+ poly([[cx-15.6,cy+48.6],[cx+15.6,cy+48.6],[cx+13,cy+56.6],[cx-13,cy+56.6]],pink);
+ poly([[cx+6,cy+48.6],[cx+15.6,cy+48.6],[cx+13,cy+56.6],[cx+6,cy+56.6]],pinkSh);
+ line(cx,cy+48.6,cx,cy+56.6,pinkD,1.3);
+ stitchArc(cx,cy+44,13.6,13.6,'rgba(255,255,255,.62)',.3,Math.PI-.3);
+ // golinha clara e botões brancos
+ ell(cx,cy+30.4,8.6,4.6,ink);ell(cx,cy+30.1,7.7,3.9,'#ffe3ee');ell(cx-2.2,cy+29,3.4,1.7,'#fff');
+ [[-8.8,38.4],[8.8,38.4]].forEach(([dx,dy])=>{circ(cx+dx,cy+dy,3.7,ink);circ(cx+dx,cy+dy-.3,3,'#fff');circ(cx+dx,cy+dy,.9,'#e8dbe4')});
+ // bracinhos curtos nas laterais
+ ell(cx-17.4,cy+40,5.4,10,ink);ell(cx+17.4,cy+40,5.4,10,ink);
+ ell(cx-17.4,cy+39.4,4.4,9.2,'#fff');ell(cx+17.4,cy+39.4,4.4,9.2,'#fff');
+ line(cx-20.2,cy+34.6,cx-14.8,cy+37.4,'#d9c8d4',1.1);line(cx+20.2,cy+34.6,cx+14.8,cy+37.4,'#d9c8d4',1.1);
+ circ(cx-18.6,cy+50,4.5,ink);circ(cx+18.6,cy+50,4.5,ink);
+ circ(cx-18.6,cy+49.5,3.6,'#fff');circ(cx+18.6,cy+49.5,3.6,'#fff');
+ // orelhinhas
+ tri(cx-22,cy-6,cx-24,cy-27,cx-4.4,cy-16.4,ink);tri(cx+22,cy-6,cx+24,cy-27,cx+4.4,cy-16.4,ink);
+ tri(cx-20.2,cy-7,cx-21.8,cy-24,cx-6.2,cy-15.4,'#fff');tri(cx+20.2,cy-7,cx+21.8,cy-24,cx+6.2,cy-15.4,'#fff');
+ tri(cx-17.6,cy-9.6,cx-18.8,cy-20.4,cx-9.6,cy-14.4,'#ffe9f2');tri(cx+17.6,cy-9.6,cx+18.8,cy-20.4,cx+9.6,cy-14.4,'#ffe9f2');
+ // cabeça redonda do modelo, queixo sobre o macacão (sem pescoço)
+ ell(cx,cy+8,26,22,ink);ell(cx,cy+7.4,24.8,20.9,'#fff');
+ ell(cx+15,cy+10.4,9.4,15.6,'rgba(247,237,243,.82)');ell(cx-11.4,cy-1.6,10.6,8.8,'#fff');
+ tuft(cx-24.8,cy+7,.72,'#fff',-1);tuft(cx+24.8,cy+7,.72,'#f7edf3',1);
+ stitchArc(cx,cy+7.4,22.8,18.8,'rgba(210,180,200,.55)',Math.PI*.08,Math.PI*.48);
+ // laço rosa na orelha direita dela
+ const sway=Math.sin(t*2.2)*.7,bx=cx+17.6,by=cy-16.4+sway;
+ tri(bx-1.8,by+4.4,bx+4.4,by+9.6,bx+7,by+3.6,pinkD);tri(bx+.9,by+5.3,bx+4.4,by+8.8,bx+6.2,by+4,pink);
+ ell(bx-6.6,by-.9,7.6,6.9,ink);ell(bx+7.5,by+.9,7.6,6.9,ink);
+ ell(bx-6.6,by-1.3,6.5,5.9,pink);ell(bx+7.5,by+.5,6.5,5.9,'#ff8fb5');
+ ell(bx-8.8,by-3.5,3.9,3,'#ffb3d9');ell(bx+9.7,by-1.3,3.5,2.8,'#ffc2d9');
+ ring(bx-6.6,by-1.2,4.3,3.7,'rgba(194,24,71,.48)',1);ring(bx+7.5,by+.5,4.3,3.7,'rgba(194,24,71,.42)',1);
+ circ(bx+.4,by,5,ink);circ(bx+.4,by-.4,4.2,pinkD);circ(bx-.7,by-1.6,2.2,'#ff8fab');px(bx-1.8,by-2.6,1.8,1.8,'#fff');
+ // carinha simples do modelo: olhos finos, nariz amarelo, sem boca
+ const b=blinkAt(t,2.1);
+ plushEye(cx-9.2,cy+8.6,b,-1,false);plushEye(cx+9.2,cy+8.6,b,1,false);
+ ell(cx,cy+15.8,4.2,3,ink);ell(cx,cy+15.4,3.5,2.4,'#ffc61a');px(cx-1.6,cy+14.3,2,1.3,'#fff3a6');
+ ell(cx-16.8,cy+16.4,3,1.8,'rgba(255,143,171,.55)');
+ line(cx-24.6,cy+9.6,cx-15.8,cy+10.4,ink,1.1);line(cx-24.2,cy+14.8,cx-15.8,cy+14.4,ink,1.1);line(cx-22.6,cy+20,cx-15.8,cy+18.4,ink,1.1);
+ line(cx+24.6,cy+9.6,cx+15.8,cy+10.4,ink,1.1);line(cx+24.2,cy+14.8,cx+15.8,cy+14.4,ink,1.1);line(cx+22.6,cy+20,cx+15.8,cy+18.4,ink,1.1);
+ // pezinhos ovais para frente
+ plushFeet(cx,base+57.4,11.4,10.6,'#fff',ink,null);
+}
+
+
+function draw(t){
+ const sky=['#aee3ff','#bdeaff','#cff2ff','#e2f7ff','#dff5d8'];sky.forEach((c,i)=>px(0,i*52,270,52,c));
+ px(0,252,270,228,'#69bd58');
+ poly([[48,318],[222,318],[252,458],[18,458]],'#fff');
+ for(let r=0;r<7;r++){const y0=318+r*20,y1=y0+20,x0=48-r*4.3,x1=222+r*4.3;for(let cI=0;cI<8;cI++){if((r+cI)%2===0){const a=x0+(x1-x0)*cI/8,b=x0+(x1-x0)*(cI+1)/8,a2=(48-(r+1)*4.3)+((222+(r+1)*4.3)-(48-(r+1)*4.3))*cI/8,b2=(48-(r+1)*4.3)+((222+(r+1)*4.3)-(48-(r+1)*4.3))*(cI+1)/8;poly([[a,y0],[b,y0],[b2,y1],[a2,y1]],'#ff8fab')}}}
+ kitten(54,326,t);kuromi(136,304,t);helloKitty(207,306,t);
+}
+let start=performance.now(),paused=false;
+function frame(now){if(!paused)draw(((now-start)/1000)%24);requestAnimationFrame(frame)}
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(6)}else requestAnimationFrame(frame);
+window.__drawAt=s=>draw(s);
+</script></body></html>
