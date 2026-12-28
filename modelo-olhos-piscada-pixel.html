@@ -1,0 +1,66 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modelo olhos e piscada pixel</title><style>html,body{margin:0;height:100%;background:#0f172a;overflow:hidden}body{display:grid;place-items:center}canvas{width:min(100vw,56.25dvh);height:min(177.78vw,100dvh);display:block;image-rendering:pixelated}</style></head><body><canvas id="c" width="270" height="480"></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d');x.imageSmoothingEnabled=false;
+const q=new URLSearchParams(location.search);let forced=q.has('t')?+q.get('t'):null,start=performance.now();
+function R(a,b,w,h,col){x.fillStyle=col;x.fillRect(Math.round(a),Math.round(b),Math.round(w),Math.round(h))}
+function T(s,a,b,col='#fff',size=9){x.fillStyle=col;x.font='bold '+size+'px monospace';x.textAlign='center';x.fillText(s,a,b)}
+function E(cx,cy,rx,ry,col){for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++)if(i*i/(rx*rx)+j*j/(ry*ry)<=1)R(cx+i,cy+j,1,1,col)}
+function line(a,b,c2,d,col,w=2){let n=Math.max(Math.abs(c2-a),Math.abs(d-b),1);for(let i=0;i<=n;i++)R(a+(c2-a)*i/n-w/2,b+(d-b)*i/n-w/2,w,w,col)}
+// fase da pálpebra: 0 aberto, 1 fechado (fecha rápido, abre devagar)
+function lid(t,period,offset){let p=((t+offset)%period)/period;if(p<.90)return 0;if(p<.94)return (p-.90)/.04;if(p<.97)return 1;return 1-(p-.97)/.03}
+function bigEye(cx,cy,t,gazeX,gazeY,iris,lidAmt,lash){
+ E(cx,cy,34,26,'#fff');
+ // sombra da pálpebra superior e canto
+ for(let i=-30;i<=30;i++){let yy=cy-Math.round(24*Math.sqrt(Math.max(0,1-(i/34)*(i/34))));R(cx+i,yy,1,4,'#f3c6d3')}
+ E(cx+gazeX,cy+gazeY,15,17,iris);E(cx+gazeX,cy+gazeY,8,10,'#241423');
+ R(cx+gazeX-6,cy+gazeY-9,5,5,'#fff');R(cx+gazeX+5,cy+gazeY+5,3,3,'#ffe4ec');
+ // contorno
+ for(let a=0;a<Math.PI*2;a+=.05)R(cx+Math.cos(a)*34,cy+Math.sin(a)*26,2,2,'#33222e');
+ // pálpebra descendo
+ let h=Math.round(lidAmt*52);
+ if(h>0){for(let j=0;j<h;j++){let yy=cy-26+j,w=Math.round(34*Math.sqrt(Math.max(0,1-((j-26)/26)*((j-26)/26))));R(cx-w,yy,2*w,1,'#ffd9e2')}line(cx-30,cy-26+h,cx+30,cy-26+h,'#33222e',2)}
+ // cílios
+ for(let i=-2;i<=2;i++){let lx=cx+i*13,ly=cy-24+Math.abs(i)*3+Math.round(lidAmt*44);line(lx,ly,lx+i*3,ly-(lash?10:6),'#241423',2)}
+}
+function miniFace(cx,cy,label,t,mode){
+ E(cx,cy,38,34,'#fff7ed');
+ for(let a=0;a<Math.PI*2;a+=.07)R(cx+Math.cos(a)*38,cy+Math.sin(a)*34,2,2,'#57351f');
+ let blink=lid(t,3.1,cx*.01),gx=Math.round(Math.sin(t*1.3+cx)*3),gy=Math.round(Math.cos(t*1.7)*2);
+ [-16,16].forEach((dx,k)=>{
+  if(mode==='arco'){for(let i=-7;i<=7;i++)R(cx+dx+i,cy-2-Math.round(5*(1-(i/7)*(i/7))),2,2,'#33222e')}
+  else if(mode==='ponto'){E(cx+dx+gx,cy+gy,3,5,'#33222e');R(cx+dx+gx-1,cy+gy-3,1,1,'#fff')}
+  else if(mode==='estrela'){line(cx+dx,cy-9,cx+dx,cy+7,'#f59e0b',3);line(cx+dx-8,cy-1,cx+dx+8,cy-1,'#f59e0b',3);line(cx+dx-5,cy-6,cx+dx+5,cy+4,'#fbbf24',2);line(cx+dx+5,cy-6,cx+dx-5,cy+4,'#fbbf24',2)}
+  else{ // amêndoa fina com cílio flick
+   let h=Math.round((1-blink)*8);
+   if(h<2)line(cx+dx-8,cy,cx+dx+8,cy+2,'#33222e',2);
+   else{E(cx+dx,cy,7,h,'#fff');E(cx+dx+gx,cy+gy,3,Math.max(2,h-2),'#5b2a4a');R(cx+dx+gx-2,cy-4,2,2,'#fff');
+    line(cx+dx-8,cy-h+2,cx+dx+8,cy-h+2,'#33222e',2);
+    line(cx+dx+(k?8:-8),cy-h+2,cx+dx+(k?13:-13),cy-h-3,'#33222e',2);}
+  }});
+ E(cx-24,cy+11,6,3,'#ffb3c1');E(cx+24,cy+11,6,3,'#ffb3c1');
+ for(let i=-6;i<=6;i++)R(cx+i,cy+15+Math.round(4*(1-(i/6)*(i/6))),2,2,'#8a3b4f');
+ T(label,cx,cy+50,'#fde68a',9);
+}
+function draw(t){
+ let g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#172554');g.addColorStop(1,'#2e1065');x.fillStyle=g;x.fillRect(0,0,270,480);
+ T('OLHOS, PISCADA E OLHAR',135,28,'#fff',14);
+ // olhar segue um coração que passeia
+ let hx=135+Math.round(Math.sin(t*1.1)*85),hy=78+Math.round(Math.cos(t*1.7)*16);
+ E(hx-5,hy,6,6,'#ff5d8f');E(hx+5,hy,6,6,'#ff5d8f');for(let j=0;j<9;j++)R(hx-9+j,hy+3+j,19-2*j,1,'#ff5d8f');
+ let gx=Math.max(-9,Math.min(9,Math.round((hx-135)/9))),gy=Math.max(-5,Math.min(6,Math.round((hy-150)/9)));
+ let blink=lid(t,3.4,0),doubleBlink=(t%11)>10.55?lid(t*2.2,1,0):0;
+ bigEye(82,155,t,gx,gy,'#7c3aed',Math.max(blink,doubleBlink),true);
+ bigEye(188,155,t,gx,gy,'#0ea5e9',Math.max(blink,doubleBlink),true);
+ T('olhar segue o alvo • piscada dupla rara',135,205,'#bfdbfe',9);
+ // fases da pálpebra
+ T('fases: aberto → meio → fechado → abrindo',135,232,'#fff',9);
+ [0,.45,1,.6].forEach((amt,i)=>{let cx=38+i*65;E(cx,272,26,20,'#fff');E(cx,272,9,11,'#92400e');R(cx-4,264,3,3,'#fff');
+  let h=Math.round(amt*40);for(let j=0;j<h;j++){let w=Math.round(26*Math.sqrt(Math.max(0,1-((j-20)/20)*((j-20)/20))));R(cx-w,252+j,2*w,1,'#ffd9e2')}
+  for(let a=0;a<Math.PI*2;a+=.06)R(cx+Math.cos(a)*26,272+Math.sin(a)*20,2,2,'#33222e')});
+ miniFace(48,368,'amêndoa + flick',t,'amendoa');
+ miniFace(135,368,'ponto plush',t,'ponto');
+ miniFace(222,368,'arco feliz',t,'arco');
+ T('fecha rápido, abre devagar = piscada viva',135,462,'#fbcfe8',9);
+}
+function loop(now){let t=forced!==null?forced:(now-start)/1000;draw(t);if(forced===null)requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>

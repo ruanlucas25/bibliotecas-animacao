@@ -1,0 +1,75 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modelo expressões pixel</title><style>html,body{margin:0;height:100%;background:#141021;overflow:hidden}body{display:grid;place-items:center}canvas{width:min(100vw,56.25dvh);height:min(177.78vw,100dvh);display:block;image-rendering:pixelated}</style></head><body><canvas id="c" width="270" height="480"></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d');x.imageSmoothingEnabled=false;
+const q=new URLSearchParams(location.search);let forced=q.has('t')?+q.get('t'):null,start=performance.now();
+function R(a,b,w,h,col){x.fillStyle=col;x.fillRect(Math.round(a),Math.round(b),Math.round(w),Math.round(h))}
+function T(s,a,b,col='#fff',size=9){x.fillStyle=col;x.font='bold '+size+'px monospace';x.textAlign='center';x.fillText(s,a,b)}
+function E(cx,cy,rx,ry,col){for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++)if(i*i/(rx*rx)+j*j/(ry*ry)<=1)R(cx+i,cy+j,1,1,col)}
+function line(a,b,c2,d,col,w=2){let n=Math.max(Math.abs(c2-a),Math.abs(d-b),1);for(let i=0;i<=n;i++)R(a+(c2-a)*i/n-w/2,b+(d-b)*i/n-w/2,w,w,col)}
+const EMO=[
+ {n:'alegria',brow:-3,eye:'arco',mouth:'sorriso',cheek:1,sym:'nota'},
+ {n:'apaixonado',brow:-2,eye:'coracao',mouth:'biquinho',cheek:2,sym:'coracoes'},
+ {n:'vergonha',brow:-4,eye:'baixo',mouth:'tremulo',cheek:3,sym:'suor'},
+ {n:'surpresa',brow:-7,eye:'grande',mouth:'o',cheek:0,sym:'exclamacao'},
+ {n:'tristeza',brow:2,eye:'caido',mouth:'triste',cheek:0,sym:'lagrima'},
+ {n:'raiva',brow:4,eye:'bravo',mouth:'dentes',cheek:0,sym:'veia'},
+ {n:'sono',brow:0,eye:'fechado',mouth:'bocejo',cheek:1,sym:'zzz'},
+ {n:'medo',brow:-6,eye:'grande',mouth:'tremulo',cheek:0,sym:'tremor'},
+ {n:'piscadela',brow:-3,eye:'pisca',mouth:'sorriso',cheek:2,sym:'estrela'}];
+function eye(cx,cy,type,side,t){
+ if(type==='arco'){for(let i=-6;i<=6;i++)R(cx+i,cy-Math.round(4*(1-(i/6)*(i/6))),2,2,'#33222e');return}
+ if(type==='coracao'){E(cx-3,cy-2,3,3,'#e63946');E(cx+3,cy-2,3,3,'#e63946');for(let j=0;j<6;j++)R(cx-5+j,cy+j,11-2*j,1,'#e63946');return}
+ if(type==='fechado'||(type==='pisca'&&side>0)){line(cx-6,cy,cx+6,cy+2,'#33222e',2);for(let i=-1;i<=1;i++)line(cx+i*4,cy+1,cx+i*4+side*2,cy+4,'#33222e',1);return}
+ let big=type==='grande',h=big?9:7,w=big?5:4,dy=type==='baixo'?2:type==='caido'?1:0;
+ E(cx,cy+dy,w,h,'#fff');E(cx+(type==='baixo'?0:side),cy+dy+(type==='baixo'?3:0),3,big?6:5,type==='bravo'?'#7f1d1d':'#4a2c3a');
+ R(cx-2,cy+dy-4,2,2,'#fff');R(cx+1,cy+dy+2,1,1,'#ffd6e0');
+ // cílios finos
+ for(let i=-1;i<=1;i++)line(cx+i*w,cy+dy-h,cx+i*w+side*2,cy+dy-h-3,'#33222e',1);
+ if(type==='bravo')line(cx-7,cy-8,cx+7,cy-4,'#33222e',2);
+}
+function mouth(cx,cy,type,t){
+ const col='#8a3b4f';
+ if(type==='sorriso'){for(let i=-8;i<=8;i++)R(cx+i,cy+Math.round(5*(1-(i/8)*(i/8))),2,2,col);E(cx,cy+3,4,2,'#ff8fab')}
+ else if(type==='biquinho'){E(cx,cy,4,3,'#e56b8c');R(cx-1,cy-1,2,1,'#ffd6e0')}
+ else if(type==='o'){E(cx,cy+2,4,6,'#6d2438');E(cx,cy+5,3,2,'#e56b8c')}
+ else if(type==='triste'){for(let i=-7;i<=7;i++)R(cx+i,cy+4-Math.round(4*(1-(i/7)*(i/7))),2,2,col)}
+ else if(type==='dentes'){R(cx-8,cy-2,16,7,'#fff');for(let i=-8;i<=8;i+=4)R(cx+i,cy-2,1,7,'#c9b8c4');R(cx-8,cy+1,16,1,'#c9b8c4');line(cx-9,cy-3,cx+9,cy-3,col,2);line(cx-9,cy+6,cx+9,cy+6,col,2)}
+ else if(type==='bocejo'){let o=3+Math.round(2*Math.sin(t*2));E(cx,cy+2,5,o+3,'#6d2438');E(cx,cy+o+3,4,2,'#e56b8c')}
+ else{for(let i=-8;i<=8;i++)R(cx+i,cy+Math.round(Math.sin(i*1.4+t*8)*1.5),2,2,col)}
+}
+function symbol(cx,cy,type,t){
+ let bob=Math.round(Math.sin(t*3)*2);cy+=bob;
+ if(type==='coracoes'||type==='nota'){E(cx-3,cy,3,3,'#ff5d8f');E(cx+3,cy,3,3,'#ff5d8f');for(let j=0;j<5;j++)R(cx-4+j,cy+2+j,9-2*j,1,'#ff5d8f')}
+ else if(type==='suor'||type==='lagrima'){E(cx,cy+3,3,5,'#7dd3fc');R(cx-1,cy-4,2,4,'#7dd3fc');R(cx-2,cy+1,1,3,'#e0f2fe')}
+ else if(type==='veia'){line(cx-5,cy-5,cx+5,cy+5,'#e63946',3);line(cx+5,cy-5,cx-5,cy+5,'#e63946',3)}
+ else if(type==='zzz'){T('Z',cx,cy,'#a5b4fc',13);T('z',cx+10,cy-9,'#c7d2fe',9)}
+ else if(type==='exclamacao'){R(cx-1,cy-8,3,10,'#ffd166');R(cx-1,cy+5,3,3,'#ffd166')}
+ else if(type==='estrela'){line(cx,cy-8,cx,cy+8,'#ffd166',2);line(cx-8,cy,cx+8,cy,'#ffd166',2);line(cx-5,cy-5,cx+5,cy+5,'#ffe29a',1);line(cx+5,cy-5,cx-5,cy+5,'#ffe29a',1)}
+ else if(type==='tremor'){for(let i=0;i<3;i++)line(cx-6,cy-6+i*6,cx+6,cy-3+i*6,'#a5b4fc',1)}
+}
+function face(cx,cy,e,t,active){
+ let s=active?1.12:1,bob=active?Math.round(Math.sin(t*4)*2):0;cy+=bob;
+ E(cx,cy+34,30,6,'rgba(0,0,0,.30)');
+ E(cx-27,cy-24,10,12,'#ffb3c1');E(cx+27,cy-24,10,12,'#ffb3c1');E(cx-27,cy-24,5,7,'#ff8fab');E(cx+27,cy-24,5,7,'#ff8fab');
+ E(cx,cy,34,31,'#fff1f3');
+ for(let a=0;a<Math.PI*2;a+=.07){let px=cx+Math.cos(a)*34,py=cy+Math.sin(a)*31;if(Math.sin(a)<.8)R(px,py,2,2,'#5b2333')}
+ // sobrancelhas
+ let by=cy-16+e.brow,tilt=e.n==='raiva'?5:e.n==='tristeza'?-4:1;
+ line(cx-20,by+tilt,cx-6,by-tilt,'#5b2333',2);line(cx+20,by+tilt,cx+6,by-tilt,'#5b2333',2);
+ eye(cx-14,cy-4,e.eye,-1,t);eye(cx+14,cy-4,e.eye,1,t);
+ if(e.cheek)for(let k=0;k<e.cheek;k++){E(cx-23,cy+9,6,3,'rgba(255,120,160,'+(.35+.2*k)+')');E(cx+23,cy+9,6,3,'rgba(255,120,160,'+(.35+.2*k)+')')}
+ mouth(cx,cy+14,e.mouth,t);
+ symbol(cx+38,cy-30,e.sym,t);
+ if(active){x.strokeStyle='#ffd166';x.lineWidth=2;x.strokeRect(cx-44,cy-46,88,92)}
+ T(e.n,cx,cy+52,active?'#ffd166':'#e9d5ff',10);
+}
+function draw(t){
+ let g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#241b3a');g.addColorStop(1,'#3b1230');x.fillStyle=g;x.fillRect(0,0,270,480);
+ for(let i=0;i<60;i++)R((i*53)%270,(i*97)%480,2,2,i%3?'#ffffff55':'#ffd16688');
+ T('EXPRESSÕES PIXEL',135,26,'#fff',14);T('sobrancelha + olho + boca + símbolo',135,42,'#c4b5fd',9);
+ let active=Math.floor(t/1.4)%9;
+ EMO.forEach((e,i)=>{let cx=45+(i%3)*90,cy=105+Math.floor(i/3)*135;face(cx,cy,e,t,i===active)});
+ T('a emoção lê de longe: mude 3 peças juntas',135,462,'#fbcfe8',9);
+}
+function loop(now){let t=forced!==null?forced:(now-start)/1000;draw(t);if(forced===null)requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>

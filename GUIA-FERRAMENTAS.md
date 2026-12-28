@@ -69,3 +69,12 @@ Playwright, HTML+CSS pixel art, JavaScript (base de tudo).
 - **modelo-luz-cor-pixel.html:** luz móvel, terminator, rim light, materiais e temperatura de cor.
 - **modelo-movimento-performance.html:** timeline por fases, antecipação, arco, squash/stretch, ghost frames, easing, pool de partículas e orçamento de performance.
 - Regra continua: item listado é referência pesquisada, não ferramenta instalada; conferir licença e reimplementar a técnica com código próprio.
+
+## Expansão feições e personagem (28/12/2026, itens 1039-2173)
+- Pesquisa em GitHub, web e Instagram público em 6 frentes: feições/expressões, cabeça/cabelo/corpo, animação/acting, cenário/natureza brasileira/comida, movimento/front/testes e vídeo/áudio/tipografia/fluxo.
+- Entraram **1135 itens novos distintos** (deduplicados contra os 1038 e entre si), total numerado **2173**. Dos novos, **1107 estão apenas listados** e **28 testados** nos modelos novos; nenhuma biblioteca de terceiros foi instalada e nenhum código/arte foi copiado.
+- **modelo-expressoes-pixel.html:** 9 emoções (alegria, apaixonado, vergonha, surpresa, tristeza, raiva, sono, medo, piscadela) mudando sobrancelha + olho + boca + símbolo juntos.
+- **modelo-olhos-piscada-pixel.html:** olhar seguindo alvo, piscada fecha rápido/abre devagar, piscada dupla rara, fases da pálpebra, olho amêndoa com flick, ponto plush e arco feliz.
+- **modelo-boca-emocoes-pixel.html:** 10 bocas (sorriso, risada, biquinho, O, triste, dentes, língua, trêmulo, gato ω, sem boca) e lip sync simples A E I O U M F + repouso.
+- **modelo-cabelo-acessorios-pixel.html:** mecha com follow-through atrasado, laço, boné acenando, óculos, orelha de gato e cachecol, corpo/pose plush.
+- Regra continua: item listado é referência pesquisada, não ferramenta instalada; conferir licença e reimplementar a técnica com código próprio.

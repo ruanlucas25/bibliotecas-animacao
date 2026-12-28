@@ -1,0 +1,61 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modelo boca e emoções pixel</title><style>html,body{margin:0;height:100%;background:#1c1025;overflow:hidden}body{display:grid;place-items:center}canvas{width:min(100vw,56.25dvh);height:min(177.78vw,100dvh);display:block;image-rendering:pixelated}</style></head><body><canvas id="c" width="270" height="480"></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d');x.imageSmoothingEnabled=false;
+const q=new URLSearchParams(location.search);let forced=q.has('t')?+q.get('t'):null,start=performance.now();
+function R(a,b,w,h,col){x.fillStyle=col;x.fillRect(Math.round(a),Math.round(b),Math.round(w),Math.round(h))}
+function T(s,a,b,col='#fff',size=9){x.fillStyle=col;x.font='bold '+size+'px monospace';x.textAlign='center';x.fillText(s,a,b)}
+function E(cx,cy,rx,ry,col){for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++)if(i*i/(rx*rx)+j*j/(ry*ry)<=1)R(cx+i,cy+j,1,1,col)}
+function line(a,b,c2,d,col,w=2){let n=Math.max(Math.abs(c2-a),Math.abs(d-b),1);for(let i=0;i<=n;i++)R(a+(c2-a)*i/n-w/2,b+(d-b)*i/n-w/2,w,w,col)}
+const MOUTHS=['sorriso','risada','biquinho','o','triste','dentes','lingua','tremulo','gato','sem boca'];
+function mouth(cx,cy,type,t,s=1){
+ const col='#8a3b4f',w=Math.round(13*s);
+ if(type==='sorriso'){for(let i=-w;i<=w;i++)R(cx+i,cy+Math.round(7*s*(1-(i/w)*(i/w))),2,2,col);E(cx,cy+5*s,5*s,3*s,'#ff8fab')}
+ else if(type==='risada'){E(cx,cy+4*s,11*s,9*s,'#6d2438');R(cx-10*s,cy-2*s,20*s,5*s,'#fff');E(cx,cy+9*s,7*s,4*s,'#e56b8c');line(cx-12*s,cy-4*s,cx+12*s,cy-4*s,col,2)}
+ else if(type==='biquinho'){E(cx,cy,6*s,5*s,'#e56b8c');E(cx,cy,3*s,2*s,'#c94f78');R(cx-3*s,cy-3*s,3,2,'#ffd6e0')}
+ else if(type==='o'){E(cx,cy+3*s,6*s,9*s,'#6d2438');E(cx,cy+8*s,4*s,3*s,'#e56b8c')}
+ else if(type==='triste'){for(let i=-w;i<=w;i++)R(cx+i,cy+7*s-Math.round(6*s*(1-(i/w)*(i/w))),2,2,col)}
+ else if(type==='dentes'){R(cx-w,cy-4*s,2*w,11*s,'#fff');for(let i=-w;i<=w;i+=Math.round(6*s))R(cx+i,cy-4*s,1,11*s,'#c9b8c4');R(cx-w,cy+1*s,2*w,1,'#c9b8c4');line(cx-w-1,cy-5*s,cx+w+1,cy-5*s,col,2);line(cx-w-1,cy+8*s,cx+w+1,cy+8*s,col,2)}
+ else if(type==='lingua'){for(let i=-w;i<=w;i++)R(cx+i,cy+Math.round(5*s*(1-(i/w)*(i/w))),2,2,col);E(cx+4*s,cy+9*s,6*s,7*s,'#ff7d9c');line(cx+4*s,cy+4*s,cx+4*s,cy+14*s,'#d94f78',1)}
+ else if(type==='tremulo'){for(let i=-w;i<=w;i++)R(cx+i,cy+Math.round(Math.sin(i*1.2+t*9)*2),2,2,col)}
+ else if(type==='gato'){for(let i=0;i<=8*s;i++){R(cx-i,cy+Math.round(4*s*Math.sin(i/(8*s)*Math.PI)),2,2,col);R(cx+i,cy+Math.round(4*s*Math.sin(i/(8*s)*Math.PI)),2,2,col)}}
+ // sem boca: nada (original Hello Kitty)
+}
+function face(cx,cy,type,t,active){
+ E(cx,cy,34,30,'#fff1f3');
+ for(let a=0;a<Math.PI*2;a+=.07)R(cx+Math.cos(a)*34,cy+Math.sin(a)*30,2,2,'#5b2333');
+ E(cx-25,cy-23,8,10,'#ffb3c1');E(cx+25,cy-23,8,10,'#ffb3c1');
+ [-15,15].forEach(dx=>{E(cx+dx,cy-10,3,6,'#33222e');R(cx+dx-1,cy-14,2,2,'#fff')});
+ E(cx-25,cy+5,6,3,'#ffb3c1');E(cx+25,cy+5,6,3,'#ffb3c1');
+ mouth(cx,cy+13,type,t,1);
+ if(active){x.strokeStyle='#ffd166';x.lineWidth=2;x.strokeRect(cx-40,cy-38,80,76)}
+ T(type,cx,cy+44,active?'#ffd166':'#e9d5ff',9);
+}
+// visemas simples: A E I O U M F + repouso
+const VISEME=[['repouso',.35],['A',.22],['E',.18],['I',.16],['O',.22],['U',.2],['M',.18],['F',.16],['A',.2],['repouso',.4]];
+function visemeAt(t){let total=VISEME.reduce((a,v)=>a+v[1],0),p=t%total;for(let v of VISEME){if(p<v[1])return v[0];p-=v[1]}return 'repouso'}
+function visemeMouth(cx,cy,v,t){
+ if(v==='A'){E(cx,cy+6,10,12,'#6d2438');E(cx,cy+13,7,4,'#e56b8c');R(cx-9,cy-4,18,4,'#fff')}
+ else if(v==='E'){R(cx-13,cy-2,26,8,'#6d2438');R(cx-13,cy-2,26,4,'#fff');for(let i=-13;i<=13;i+=6)R(cx+i,cy-2,1,8,'#c9b8c4')}
+ else if(v==='I'){for(let i=-13;i<=13;i++)R(cx+i,cy+Math.round(3*(1-(i/13)*(i/13))),2,2,'#8a3b4f');R(cx-10,cy-1,20,2,'#fff')}
+ else if(v==='O'){E(cx,cy+5,8,11,'#6d2438');E(cx,cy+11,5,3,'#e56b8c')}
+ else if(v==='U'){E(cx,cy+4,5,6,'#c94f78');E(cx,cy+4,2,3,'#6d2438')}
+ else if(v==='M'){line(cx-11,cy+3,cx+11,cy+3,'#8a3b4f',3)}
+ else if(v==='F'){R(cx-11,cy-3,22,6,'#fff');E(cx,cy+7,9,5,'#e56b8c')}
+ else mouth(cx,cy,'sorriso',t,1);
+}
+function draw(t){
+ let g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#2a1430');g.addColorStop(1,'#401a2e');x.fillStyle=g;x.fillRect(0,0,270,480);
+ T('BOCA E EMOÇÕES PIXEL',135,26,'#fff',14);
+ let active=Math.floor(t/1.1)%10;
+ MOUTHS.forEach((m,i)=>{let cx=i%2?198:72,cy=78+Math.floor(i/2)*64;face(cx,cy,m,t,i===active)});
+ // lip sync embaixo
+ let v=visemeAt(t);
+ E(72,438,34,30,'#ffe4ec');for(let a=0;a<Math.PI*2;a+=.07)R(72+Math.cos(a)*34,438+Math.sin(a)*30,2,2,'#5b2333');
+ [-13,13].forEach(dx=>E(72+dx,430,3,5,'#33222e'));
+ visemeMouth(72,442,v,t);
+ T('lip sync: '+v,168,430,'#ffd166',12);
+ T('A E I O U M F + repouso',168,448,'#fbcfe8',9);
+ T('troca rápida, sem abrir demais',168,464,'#e9d5ff',9);
+}
+function loop(now){let t=forced!==null?forced:(now-start)/1000;draw(t);if(forced===null)requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
