@@ -6,10 +6,11 @@
 </head><body><canvas id="c"></canvas>
 <script>
 "use strict";
-/* MODELO REUTILIZÁVEL — dança de casal em letras (biblioteca).
-   Como reusar: troque LINES pelas palavras desejadas; ajuste pose(t)
-   para outra coreografia; abra com ?rig=1 para ver o esqueleto.
-   Casal dançando v8 — valsa e bonecos melhorados com pesquisa (29/12/2026):
+/* Modelo reutilizável dança casal v10 — casal e valsa melhorados com treinamento/pesquisa; escritas demoradas: cada linha fica 4,5s
+   (8 linhas = 36s), entrada suave letra por letra, saída suave;
+   valsa e coreografia desaceleradas proporcionalmente (compasso de 4,5s,
+   giro completo em 36s, volta 9–13,5s, inclinação 22,5–27s).
+   Base v8 — valsa e bonecos melhorados com pesquisa (29/12/2026):
    antecipação antes da volta/inclinação, arcos nas mãos e braços livres,
    overlapping com atrasos por camada (cabeça, ombros, cabelo, saia),
    respiração e piscada como ação secundária, frame firme da valsa,
@@ -32,8 +33,7 @@ let DPR=1;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*DPR;cv.height=innerHeight*DPR;}
 addEventListener('resize',resize);resize();
 
-const LINES=["dance with me","under the moonlight","turn and sway","hold me close",
-"step by step","heart to heart","spin me around","dance with me"];
+const LINES=["Dance with me","Under the moonlight","Turn and sway","In a gentle waltz","Hold my hand","Close to your heart","Round we go","In love and light"];
 const LETTERS=LINES.join(' ').replace(/[^A-Za-z']/g,'').split('');
 const PAL={skin:'#ffd9b8',skinD:'#eab48d',blush:'#ff9e9e',lip:'#c93b5e',eye:'#2b1b2e',
  hairM:'#54381f',hairML:'#7a532e',hairW:'#96552c',hairWL:'#c07a3e',
@@ -102,8 +102,8 @@ grid('womanSkirt',-108,108,0,202,5.6,(x,y)=>{
  return PAL.dress;});
 grid('womanHair',-40,40,-46,72,5.2,(x,y)=>{
  const wave=3.4*Math.sin(y*0.14);
- return (((x-wave)/34)**2+((y+2)/44)**2<=1&&(Math.abs(x-wave)>19||y<-24))||
-        (Math.abs(x-wave)>23&&Math.abs(x-wave)<35&&y>-6&&y<66);},(x,y)=>
+ return (((x-wave)/34)**2+((y+2)/44)**2<=1&&(Math.abs(x-wave)>23||y<-27))||
+        (Math.abs(x-wave)>26&&Math.abs(x-wave)<36&&y>-6&&y<66);},(x,y)=>
  (x<-15&&y>-24)?PAL.hairWL:(x>24?PAL.hairW:'#a86434'));
 grid('womanHead',-35,35,-44,40,4.7,(x,y)=>(x/30)**2+(y/36)**2<=1,(x,y)=>{
  if(dist(x,y,20,-29)<6.4)return PAL.flower;
@@ -159,43 +159,43 @@ function ik(a,b,l1,l2,pole){
  return [a[0]+Math.cos(ang)*l1,a[1]+Math.sin(ang)*l1];
 }
 function pose(t){
- const bar=((t%24)+24)%24, beat=t*Math.PI*2/3;       // valsa 3/4, compasso de 3s
+ const bar=((t%36)+36)%36, beat=t*Math.PI*2/4.5;     // valsa 3/4, compasso de 4,5s (junto com cada linha)
  const sway=Math.sin(beat), bob=Math.abs(Math.sin(beat));
  /* rise & fall da valsa: desce no tempo 1, sobe no 2 e 3, baixa no fim */
- const bp=((t%3)+3)%3/3;
+ const bp=((t%4.5)+4.5)%4.5/4.5;
  const rise=smooth(0.08,0.55,bp)*(1-smooth(0.82,1.0,bp));
  const lower=1-rise;
- /* giro contínuo: uma volta completa do casal em 24s em volta do centro comum,
+ /* giro contínuo: uma volta completa do casal em 36s em volta do centro comum,
     deslizando pelo salão numa trajetória oval ampla */
- const orbit=t*Math.PI*2/24;
- const travelX=Math.sin(t*Math.PI*2/24)*34;
- const travelY=Math.cos(t*Math.PI*2/24)*10;
- const cx=262+travelX, floorY=765+travelY;
- const offX=62*Math.cos(orbit);                      // separação lateral do casal
+ const orbit=t*Math.PI*2/36;
+ const travelX=Math.sin(t*Math.PI*2/36)*27+Math.sin(beat*0.5)*5;
+ const travelY=Math.cos(t*Math.PI*2/36)*8+Math.sin(beat)*2;
+ const cx=270+travelX, floorY=758+travelY;
+ const offX=58*Math.cos(orbit);                      // separação lateral do casal
  const depthM=Math.sin(orbit), depthW=-Math.sin(orbit);
  const scaleM=1+0.035*depthM, scaleW=1+0.035*depthW; // quem vem pra frente cresce
- const profM=0.74+0.26*Math.abs(Math.cos(orbit));    // perfil quando cruza
+ const profM=0.80+0.20*Math.abs(Math.cos(orbit));    // perfil quando cruza
  const profW=profM;
  const side=offX>=0?1:-1;                            // lado em que ela está
  const inner=Math.tanh(offX/20);                     // ombro interno troca suave no cruzamento
- const spin=smooth(6,6.7,bar)*(1-smooth(8.3,9,bar));
+ const spin=smooth(9,10.05,bar)*(1-smooth(12.45,13.5,bar));
  /* antecipação: agacha e recolhe um pouquinho antes da volta e da inclinação,
     com overshoot curto ao assentar depois */
- const antic=(smooth(5.45,6.0,bar)*(1-smooth(6.0,6.45,bar))+
-              smooth(14.45,15.0,bar)*(1-smooth(15.0,15.45,bar)));
- const settle=Math.sin(clamp((bar-9)/0.9,0,1)*Math.PI)*0.5*(bar>9&&bar<9.9?1:0)+
-              Math.sin(clamp((bar-18)/0.9,0,1)*Math.PI)*0.5*(bar>18&&bar<18.9?1:0);
+ const antic=(smooth(8.175,9.0,bar)*(1-smooth(9.0,9.675,bar))+
+              smooth(21.675,22.5,bar)*(1-smooth(22.5,23.175,bar)));
+ const settle=Math.sin(clamp((bar-13.5)/1.35,0,1)*Math.PI)*0.5*(bar>13.5&&bar<14.85?1:0)+
+              Math.sin(clamp((bar-27)/1.35,0,1)*Math.PI)*0.5*(bar>27&&bar<28.35?1:0);
  const breath=Math.sin(t*2.1)*1.6;               // respiração (ação secundária)
- const spinU=clamp((bar-6.2)/2.2,0,1), spinAng=spinU*Math.PI*2;
- const dip=smooth(15,15.9,bar)*(1-smooth(17.1,18,bar));
+ const spinU=clamp((bar-9.3)/3.3,0,1), spinAng=spinU*Math.PI*2;
+ const dip=smooth(22.5,23.85,bar)*(1-smooth(25.65,27,bar));
  const liftM=rise*14-antic*9+settle*3, liftW=smooth(0.14,0.6,bp)*(1-smooth(0.84,1.0,bp))*14-antic*9+settle*3;
  const manPelvis=[cx-offX+depthM*16+sway*6,floorY-195*scaleM-liftM];
  const womanAxisX=cx+offX+depthW*16-sway*6+Math.sin(spinAng)*24*spin-side*dip*8;
  const womanPelvis=[womanAxisX,floorY-191*scaleW-liftW+dip*9];
  /* sway elegante: tronco inclina contra o passo; inclinação romântica espelhada */
  /* sway nasce na caixa torácica; tronco em contra-movimento (CBM) ao passo */
- const manLean=0.07*Math.sin(beat-0.35)+side*0.11*dip-0.035*Math.cos(orbit)-antic*0.03*side;
- const womanLean=-0.07*Math.sin(beat-0.35)+side*0.31*dip+0.035*Math.cos(orbit)+antic*0.03*side;
+ const manLean=0.085*Math.sin(beat-0.42)+side*0.11*dip-0.035*Math.cos(orbit)-antic*0.03*side;
+ const womanLean=-0.085*Math.sin(beat-0.42)+side*0.31*dip+0.035*Math.cos(orbit)+antic*0.03*side;
  const rotPt=(o,x,y,a)=>[o[0]+x*Math.cos(a)-y*Math.sin(a),o[1]+x*Math.sin(a)+y*Math.cos(a)];
  /* cabeça com atraso (overlapping): chega depois do tronco, em arco */
  const manHead=rotPt(manPelvis,3*scaleM*inner+Math.sin(beat-0.8)*3,-192*scaleM+breath*0.4,manLean*0.92);
@@ -212,14 +212,14 @@ function pose(t){
  const womanShIn=rotPt(womanPelvis,-32*scaleW*squeezeW*inner,-144*scaleW,womanLean);
  const womanShOut=rotPt(womanPelvis,32*scaleW*squeezeW*inner,-144*scaleW,womanLean);
  /* braços livres estendidos com elegância, flutuando no ritmo */
- const manFree=[manPelvis[0]-inner*112*scaleM+Math.sin(beat-0.9)*12,
-                floorY-240*scaleM+Math.cos(beat-0.9)*14-rise*9-antic*6];
- const womanFree=[womanAxisX+inner*102*scaleW*squeezeW+Math.sin(beat+2.0)*11,
-                  floorY-240*scaleW+Math.cos(beat+2.0)*13+dip*20-rise*9-antic*6];
+ const manFree=[manPelvis[0]-inner*108*scaleM+Math.sin(beat-0.9)*10,
+                floorY-252*scaleM+Math.cos(beat-0.9)*12-rise*10-antic*6];
+ const womanFree=[womanAxisX+inner*98*scaleW*squeezeW+Math.sin(beat+2.0)*9,
+                  floorY-252*scaleW+Math.cos(beat+2.0)*11+dip*18-rise*10-antic*6];
  /* passo em caixa da valsa: frente-lado-junta, trás-lado-junta, um por compasso,
     com calcanhar levantando e ponta do pé marcando */
  function boxFoot(baseX,phase,dir,range){
-  const u=(((t/3)+phase)%2+2)%2;                    // ciclo de 2 compassos
+  const u=(((t/4.5)+phase)%2+2)%2;                    // ciclo de 2 compassos
   const seg=Math.floor(u*3)%6, fu=(u*3)%1;
   const keys=[[0,0],[dir*range,0],[dir*range*0.4,0],[dir*range*0.4,0],[-dir*range*0.6,0],[0,0],[0,0]];
   const a=keys[seg],b=keys[seg+1],e=fu*fu*(3-2*fu);
@@ -276,7 +276,7 @@ function drawLimb(name,a,mid,b,alpha,t){
  }
 }
 function drawCouple(P,alpha,t,sparse=false){
- ctx.font='700 7.9px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='700 8.15px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
  function drawMan(){
   drawLimb('manLegL',P.manHipL,P.manKneeL,[P.manFootL.pos[0],P.manFootL.pos[1]-8],alpha,t);
   drawLimb('manLegR',P.manHipR,P.manKneeR,[P.manFootR.pos[0],P.manFootR.pos[1]-8],alpha,t);
@@ -285,7 +285,7 @@ function drawCouple(P,alpha,t,sparse=false){
   drawLimb('manArmOut',P.manShOut,P.manElbowOut,P.manFree,alpha,t);
   drawRigid('manTorso',P.manPelvis,P.manLean,P.squeezeM*P.scaleM*(1+P.breath*0.004),alpha,t,null,P.scaleM);
   /* cabeça rígida, olhar voltado para ela */
-  drawRigid('manHead',P.manHead,P.manLean*0.75+0.06*P.inner+Math.sin(P.beat-0.9)*0.035,P.squeezeM*P.scaleM*1.1,alpha,t,null,P.scaleM*1.1);
+  drawRigid('manHead',P.manHead,P.manLean*0.72+0.085*P.inner+Math.sin(P.beat-0.9)*0.035,P.squeezeM*P.scaleM*1.1,alpha,t,null,P.scaleM*1.1);
  }
  function drawWoman(){
   /* cabelo com atraso do giro e do compasso */
@@ -300,9 +300,16 @@ function drawCouple(P,alpha,t,sparse=false){
    const k=p.y/198,lag=Math.sin(P.beat-0.8-k*1.3)-Math.cos(P.orbit)*0.55;
    return [lag*20*k*k+Math.sin(P.beat-1.5-k*2.4)*6*k*k,-Math.abs(lag)*8*k*k-P.rise*6*k];},P.scaleW);
   drawRigid('womanTorso',P.womanPelvis,P.womanLean,P.squeeze*P.scaleW*(1-P.breath*0.004),alpha,t,null,P.scaleW);
-  drawRigid('womanHead',P.womanHead,P.womanLean*0.75-0.06*P.inner-Math.sin(P.beat-0.9)*0.035,P.squeeze*P.scaleW*1.1,alpha,t,null,P.scaleW*1.1);
+  drawRigid('womanHead',P.womanHead,P.womanLean*0.72-0.085*P.inner-Math.sin(P.beat-0.9)*0.035,P.squeeze*P.scaleW*1.1,alpha,t,null,P.scaleW*1.1);
   drawLimb('womanArmOut',P.womanShOut,P.womanElbowOut,P.womanFree,alpha,t);
  }
+ /* staging: halo suave atrás do casal para mostrar bem os bonecos */
+ ctx.save();ctx.globalAlpha=0.13*alpha;
+ const halo=ctx.createRadialGradient(P.cx,P.floorY-245,30,P.cx,P.floorY-245,265);
+ halo.addColorStop(0,'rgba(255,224,190,0.75)');halo.addColorStop(0.55,'rgba(255,183,205,0.28)');halo.addColorStop(1,'rgba(255,183,205,0)');
+ ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(P.cx,P.floorY-245,205,285,0,0,7);ctx.fill();ctx.restore();
+ /* trilha luminosa discreta da mão conjunta, desenhando o arco da valsa */
+ for(let i=1;i<=7;i++){const q=pose(Math.max(0,t-i*0.14));ctx.save();ctx.globalAlpha=(0.20-i*0.022)*alpha;ctx.fillStyle='#ffd9a0';ctx.beginPath();ctx.arc(q.hand[0],q.hand[1],5-i*0.45,0,7);ctx.fill();ctx.restore();}
  /* quem está atrás no giro é desenhado primeiro */
  if(P.depthM>P.depthW){drawWoman();drawMan();}else{drawMan();drawWoman();}
  /* braços internos até a MESMA mão: postura de valsa, nunca se separam */
@@ -358,7 +365,7 @@ function draw(t){
   ctx.beginPath();ctx.arc(P.cx+Math.cos(a)*196,floorY+16+Math.sin(a)*26,2.4,0,7);ctx.fill();
  }
  ctx.globalAlpha=1;
- ctx.save();ctx.translate(P.cx,floorY);ctx.scale(1.06,1.06);ctx.translate(-P.cx,-floorY);
+ ctx.save();ctx.translate(P.cx,floorY);ctx.scale(1.035,1.035);ctx.translate(-P.cx,-floorY);
  ctx.save();ctx.globalAlpha=0.15;
  ctx.beginPath();ctx.ellipse(P.cx,floorY+12,168-P.bob*10,15,0,0,7);
  ctx.fillStyle='#ffb7cd';ctx.fill();ctx.restore();
@@ -376,14 +383,26 @@ function draw(t){
      ctx.beginPath();ctx.ellipse(0,0,p.s*0.65,p.s*0.36,0,0,7);ctx.fill();ctx.restore();}
  }
  ctx.globalAlpha=1;
- const cycle=LINES.length*3, lt=t%cycle, idx=Math.floor(lt/3), ft=lt-idx*3;
- const aIn=Math.min(ft/0.9,1), aOut=Math.min((3-ft)/0.7,1), alpha=Math.min(aIn,aOut);
- const rise=(1-aIn)*14;
- ctx.save();ctx.globalAlpha=alpha;
- ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let i=0;i<18;i++){const a=t*0.55+i*2.399,r=118+38*Math.sin(t*0.7+i);const x=P.cx+Math.cos(a)*r,y=P.floorY-250+Math.sin(a*1.3)*150;ctx.globalAlpha=0.18+0.35*Math.max(0,Math.sin(t*2+i*1.7));ctx.fillStyle=i%3?'#ffd9a0':'#ffb7cd';ctx.beginPath();ctx.arc(x,y,1.8+(i%3),0,7);ctx.fill();}
+ ctx.globalAlpha=1;
+ /* escritas demoradas: cada linha fica 4,5s (8 linhas = 36s);
+    entra devagar letra por letra, fica, e sai suave no fim */
+ const LINE_T=4.5, cycle=LINES.length*LINE_T, lt=((t%cycle)+cycle)%cycle;
+ const idx=Math.floor(lt/LINE_T), ft=lt-idx*LINE_T;
+ const aOut=smooth(0,0.75,LINE_T-ft);            // saída suave nos últimos 0,75s
+ ctx.save();
+ ctx.textAlign='left';ctx.textBaseline='middle';
  ctx.shadowColor='rgba(255,170,200,0.8)';ctx.shadowBlur=18;
  ctx.fillStyle='#fff6e8';ctx.font='italic 600 34px Georgia,serif';
- ctx.fillText(LINES[idx],W/2,862+rise);
+ const line=LINES[idx], widths=[...line].map(ch=>ctx.measureText(ch).width);
+ const totalW=widths.reduce((a,b)=>a+b,0);
+ let lx=W/2-totalW/2;
+ for(let i=0;i<line.length;i++){
+   const aIn=smooth(i*0.05,i*0.05+0.55,ft);      // cada letra entra devagar
+   ctx.globalAlpha=aIn*aOut;
+   ctx.fillText(line[i],lx,862+(1-aIn)*12);
+   lx+=widths[i];
+ }
  ctx.shadowBlur=0;ctx.restore();
  for(let i=0;i<LINES.length;i++){
    ctx.globalAlpha=i===idx?0.95:0.30;ctx.fillStyle=i===idx?'#ffb7cd':'#ffffff';
