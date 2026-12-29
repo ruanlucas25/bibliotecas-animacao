@@ -4,143 +4,105 @@
 <title>Modelo Dança Casal Pixel</title>
 <style>html,body{margin:0;height:100%;background:#12081f;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}</style>
 </head><body><canvas id="c"></canvas>
-<!-- Modelo reutilizável: casal dançando formado por letras.
-Técnicas: pose-chave, antecipação (agacha antes de subir), timing 3/4,
-arcos de movimento (mãos, deslocamento, cabeça), follow-through e overlapping
-(vestido e cabelo com atraso por camada), squash leve, trilha de movimento,
-giro com perspectiva (quem vem pra frente cresce, foreshortening, ordem z),
-sombra/reflexo acompanhando. Troque LINES pelas palavras desejadas. -->
 <script>
 "use strict";
+/* MODELO REUTILIZÁVEL — dança de casal em letras (biblioteca).
+   Como reusar: troque LINES pelas palavras desejadas; ajuste pose(t)
+   para outra coreografia; abra com ?rig=1 para ver o esqueleto.
+   Técnicas: rig com partes rígidas, IK de dois ossos, poses-chave com
+   easing, raiz no ritmo 3/4, pés plantados, follow-through em saia/cabelo.
+   Casal dançando v6 — reconstruído com rig 2D original.
+   Ideias estudadas em perfis/repos do GitHub (sem copiar código/arte):
+   esqueleto com articulações, IK de dois ossos para os braços/pernas,
+   poses-chave com easing, raiz que desliza no ritmo, pés plantados,
+   follow-through com atraso em saia/cabelo e ordem frente/trás.
+   As letras são presas a cada parte do corpo: cabeça e tronco se movem
+   como peças rígidas, então o rosto nunca se separa do corpo. */
 const W=540,H=960,cv=document.getElementById('c'),ctx=cv.getContext('2d');
 let DPR=1;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*DPR;cv.height=innerHeight*DPR;}
 addEventListener('resize',resize);resize();
 
-const LINES=["Take my hand","Take my whole life too","For I can't help","Falling in love with you",
-"Like a river flows","Surely to the sea","Darling, so it goes","Some things are meant to be"];
+const LINES=["dance with me","under the moonlight","turn and sway","hold me close",
+"step by step","heart to heart","spin me around","dance with me"];
 const LETTERS=LINES.join(' ').replace(/[^A-Za-z']/g,'').split('');
+const PAL={skin:'#ffd9b8',skinD:'#eab48d',blush:'#ff9e9e',lip:'#c93b5e',eye:'#2b1b2e',
+ hairM:'#54381f',hairML:'#7a532e',hairW:'#96552c',hairWL:'#c07a3e',
+ suit:'#4f74bd',suitD:'#354e85',suitL:'#7fa2dd',shirt:'#f5efe2',tie:'#c9a24b',
+ dress:'#e75480',dressD:'#b8325f',dressL:'#ff9ebb',dressW:'#ffd3e2',shoe:'#463257'};
 
-/* ---------- máscara do casal: cada cor vira uma região de letras ---------- */
-const PAL={
- skin:'#ffd9b8', skinD:'#eab48d', blush:'#ff9e9e', lip:'#c93b5e', eye:'#2b1b2e',
- hairM:'#54381f', hairML:'#7a532e', hairW:'#96552c', hairWL:'#c07a3e',
- suit:'#4f74bd', suitD:'#354e85', suitL:'#7fa2dd', shirt:'#f5efe2', tie:'#c9a24b',
- dress:'#e75480', dressD:'#b8325f', dressL:'#ff9ebb', dressW:'#ffd3e2', shoe:'#463257'
-};
-function buildMask(){
- const m=document.createElement('canvas');m.width=W;m.height=H;
- const g=m.getContext('2d');
- const ell=(x,y,rx,ry,col,rot=0)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,rot,0,7);g.fill();};
- const poly=(pts,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(pts[0][0],pts[0][1]);
-   for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]);g.closePath();g.fill();};
- const limb=(x1,y1,x2,y2,w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';
-   g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();};
-
- /* ===== MULHER (direita, vestido rosa rodado, mais definida) ===== */
- // saia ampla em camadas, cintura marcada e barra ondulada
- poly([[318,424],[356,424],[442,706],[414,728],[376,714],[338,732],[300,714],[262,728],[246,704]],PAL.dress);
- poly([[318,424],[356,424],[442,706],[414,728],[376,714],[354,540],[346,424]],PAL.dressD);
- poly([[246,704],[300,560],[318,440],[330,540],[300,714],[262,728]],PAL.dressL);
- poly([[262,728],[300,714],[338,732],[376,714],[414,728],[442,706],[438,690],[386,706],[338,690],[292,706],[252,690]],PAL.dressW);
- // pregas da saia
- limb(330,452,292,700,7,PAL.dressD); limb(344,452,350,706,7,PAL.dressL);
- limb(354,452,402,696,7,PAL.dressD); limb(322,452,268,676,6,PAL.dressW);
- // torso elegante, decote e faixa na cintura
- poly([[314,336],[358,336],[356,432],[318,432]],PAL.dressD);
- poly([[322,336],[350,336],[336,382]],PAL.skin);
- ell(336,352,25,20,PAL.dress);
- poly([[316,410],[358,410],[356,434],[318,434]],PAL.tie);
- ell(337,422,9,9,PAL.dressW);
- // braço esquerdo erguido, mãozinha definida na mão dele
- limb(322,360,262,300,15,PAL.skin);
- limb(322,360,294,332,20,PAL.dressD);
- ell(262,298,11,9,PAL.skin); ell(254,292,6,6,PAL.skin);
- // braço direito gracioso, mão aberta
- limb(352,362,404,404,15,PAL.skin);
- ell(408,408,11,9,PAL.skin); limb(408,408,420,398,6,PAL.skin);
- // pescoço, rosto, olhos, cílios, boca e bochechas
- limb(336,320,336,346,15,PAL.skin);
- ell(336,292,27,32,PAL.skin);
- // cabelo castanho ondulado com brilho, caindo dos lados
- ell(336,266,31,25,PAL.hairW);
- ell(308,300,14,38,PAL.hairW); ell(364,300,14,36,PAL.hairW);
- ell(320,252,19,13,PAL.hairWL); ell(354,254,16,12,PAL.hairW);
- ell(312,286,7,28,PAL.hairWL); ell(360,284,7,24,PAL.hairWL);
- ell(336,292,24,29,PAL.skin); // rosto
- ell(326,290,4,6,PAL.eye); ell(347,290,4,6,PAL.eye);
- limb(320,284,330,282,3,PAL.eye); limb(342,282,353,284,3,PAL.eye);
- ell(318,304,7,5,PAL.blush); ell(355,304,7,5,PAL.blush);
- ell(337,310,7,4,PAL.lip);
- // sapatilhas sob a saia
- ell(394,742,21,9,PAL.shoe); ell(298,742,19,9,PAL.shoe);
-
- /* ===== HOMEM (esquerda, terno elegante, mais definido) ===== */
- // pernas em passo de valsa, com vinco
- poly([[196,520],[228,520],[222,724],[192,724]],PAL.suitD);
- poly([[228,520],[256,520],[288,700],[258,714]],PAL.suit);
- limb(210,536,208,712,5,PAL.suitL); limb(244,536,272,698,5,PAL.suitL);
- ell(196,732,25,10,PAL.shoe); ell(284,716,25,10,PAL.shoe,-0.2);
- // tronco do terno com lapelas, botões e lenço
- poly([[186,334],[254,334],[262,532],[180,532]],PAL.suit);
- poly([[186,334],[214,334],[206,532],[180,532]],PAL.suitD);
- poly([[238,334],[254,334],[262,532],[246,532]],PAL.suitL);
- poly([[210,338],[236,338],[223,438]],PAL.shirt);
- poly([[210,338],[223,438],[204,380]],PAL.suitD);
- poly([[236,338],[223,438],[244,380]],PAL.suitD);
- poly([[218,342],[228,342],[226,408],[220,408]],PAL.tie);
- ell(223,350,6,6,PAL.tie);
- ell(222,462,5,5,PAL.tie); ell(222,492,5,5,PAL.tie);
- poly([[240,392],[254,388],[252,402],[240,404]],PAL.dressW);
- // braço direito erguido segurando a mão dela
- limb(248,356,262,300,19,PAL.suit);
- ell(262,296,11,10,PAL.skin); ell(270,290,6,6,PAL.skin);
- // braço esquerdo em volta da cintura dela, mão visível
- limb(192,362,166,452,19,PAL.suitD);
- limb(166,452,302,452,16,PAL.suitD);
- ell(306,452,11,9,PAL.skin);
- // pescoço, rosto, olhos e sorriso discreto
- limb(220,316,220,344,16,PAL.skin);
- ell(220,288,27,32,PAL.skin);
- // cabelo estilo Elvis: topete com brilho e costeletas
- ell(220,260,30,21,PAL.hairM);
- ell(228,243,23,15,PAL.hairM,-0.25);
- ell(232,240,15,8,PAL.hairML,-0.25);
- ell(194,282,10,24,PAL.hairM); ell(246,280,9,20,PAL.hairM);
- ell(220,288,24,28,PAL.skin);
- ell(211,288,4,6,PAL.eye); ell(231,288,4,6,PAL.eye);
- limb(205,282,216,280,3,PAL.hairM); limb(226,280,237,282,3,PAL.hairM);
- ell(221,308,8,4,PAL.lip);
- ell(202,302,6,4,PAL.blush);
-
- return m;
+/* ---------- pontos de letras presos a cada parte do corpo ---------- */
+const parts={};
+let letterIdx=0;
+function addPoint(part,x,y,col){(parts[part]??=[]).push({x,y,col,ch:LETTERS[letterIdx++%LETTERS.length],ph:(x*0.7+y*1.3)%6.28});}
+function grid(part,x0,x1,y0,y1,step,inside,color){
+ for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
+  const jx=x+((Math.round(y/step)%2)?step*0.28:-step*0.12);
+  if(inside(jx,y))addPoint(part,jx,y,color(jx,y));
+ }
 }
-const mask=buildMask(), mg=mask.getContext('2d');
-const img=mg.getImageData(0,0,W,H).data;
-const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-const palette=Object.values(PAL).map(hex2rgb);
-const palNames=Object.keys(PAL);
-const points=[];
-const STEP=5.4;
-for(let y=STEP/2;y<H;y+=STEP)for(let x=STEP/2;x<W;x+=STEP){
- const i=((y|0)*W+(x|0))*4, r=img[i],gg=img[i+1],b=img[i+2];
- if(r+gg+b===0)continue;
- let best=null,bd=1e9,bi=0;
- palette.forEach((p,i)=>{const d=(r-p[0])**2+(gg-p[1])**2+(b-p[2])**2;if(d<bd){bd=d;best=p;bi=i;}});
- if(bd>400)continue;
- const name=palNames[bi];
- // quem é quem, para cada um se mover do seu jeito na valsa
- const woman=['dress','dressD','dressL','dressW','hairW','hairWL'].includes(name)||((['skin','skinD','blush','lip','eye'].includes(name))&&x>=298)||(name==='shoe'&&x>=290);
- points.push({x,y,col:`rgb(${best[0]},${best[1]},${best[2]})`,name,woman,
-   skirt:woman&&y>428,                       // saia do vestido
-   head:y<338&&['skin','skinD','blush','lip','eye','hairM','hairML','hairW','hairWL'].includes(name),
-   hair:['hairM','hairML','hairW','hairWL'].includes(name),
-   legs:!woman&&y>512,                       // pernas dele marcando o passo
-   shoe:name==='shoe',
-   joined:y>272&&y<378&&x>238&&x<330,        // braços e mãos juntas no alto
-   waist:y>438&&y<468&&x>180&&name==='suitD', // braço na cintura dela
-   ch:LETTERS[points.length%LETTERS.length],ph:(x*0.7+y*1.3)%6.28});
+const inPoly=(x,y,pts)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+ const [xi,yi]=pts[i],[xj,yj]=pts[j];
+ if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;};
+const dist=(x,y,a,b)=>Math.hypot(x-a,y-b);
+
+/* homem: tronco (origem no quadril), cabeça (origem no centro do rosto) */
+grid('manTorso',-46,46,-162,8,6,(x,y)=>inPoly(x,y,[[-43,-158],[43,-158],[37,4],[-37,4]]),(x,y)=>{
+ if(Math.abs(x)<15&&y<-78&&y>-158+Math.abs(x)*2.2)return PAL.shirt;
+ if(Math.abs(x)<5&&y<-82)return PAL.tie;
+ if(x<-27)return PAL.suitD; if(x>29)return PAL.suitL;
+ if(dist(x,y,0,-52)<5||dist(x,y,0,-24)<5)return PAL.tie;
+ if(x>18&&x<34&&y>-62&&y<-48)return PAL.dressW;
+ return PAL.suit;});
+grid('manHead',-33,33,-42,38,5.2,(x,y)=>(x/30)**2+(y/35)**2<=1||(x/26)**2+((y+33)/17)**2<=1,(x,y)=>{
+ if(dist(x,y,-10,-1)<5||dist(x,y,10,-1)<5)return PAL.eye;
+ if(dist(x,y,0,16)<6&&y>11)return PAL.lip;
+ if(dist(x,y,-17,10)<6||dist(x,y,17,10)<6)return PAL.blush;
+ if(y<-20||Math.abs(x)>25&&y<4)return (x>2&&y<-24)?PAL.hairML:PAL.hairM;
+ if(x<-19)return PAL.skinD;
+ return PAL.skin;});
+/* mulher: tronco, saia (origem na cintura), cabelo atrás, cabeça */
+grid('womanTorso',-40,40,-156,6,6,(x,y)=>inPoly(x,y,[[-36,-152],[36,-152],[32,4],[-32,4]]),(x,y)=>{
+ if(y>-24)return PAL.tie;
+ if(Math.abs(x)<17&&y<-98&&y>-152+Math.abs(x)*1.7)return PAL.skin;
+ if(x<-20)return PAL.dressD; if(x>22)return PAL.dressL;
+ return PAL.dress;});
+grid('womanSkirt',-104,104,0,198,6,(x,y)=>{
+ const k=y/198,half=40+62*Math.pow(k,0.82),hem=192+7*Math.sin(x*0.16);
+ return Math.abs(x)<=half&&y<=hem;},(x,y)=>{
+ const k=y/198,fold=Math.sin(x*0.11+k*2.2);
+ if(y>178)return PAL.dressW;
+ if(fold>0.62)return PAL.dressL;
+ if(fold<-0.62||x>58)return PAL.dressD;
+ if(dist(x,y,-48,96)<5||dist(x,y,38,132)<5||dist(x,y,-12,164)<5)return PAL.dressW;
+ return PAL.dress;});
+grid('womanHair',-36,36,-42,56,5.6,(x,y)=>(((x/32)**2+((y+4)/40)**2<=1)&&(Math.abs(x)>19||y<-23)),(x,y)=>
+ (x<-14&&y>-20)?PAL.hairWL:PAL.hairW);
+grid('womanHead',-32,32,-40,37,5.2,(x,y)=>(x/29)**2+(y/34)**2<=1,(x,y)=>{
+ if(dist(x,y,-9,-1)<5||dist(x,y,9,-1)<5)return PAL.eye;
+ if(dist(x,y,0,15)<6&&y>10)return PAL.lip;
+ if(dist(x,y,-16,10)<6||dist(x,y,16,10)<6)return PAL.blush;
+ if(y<-22)return PAL.hairW;
+ if(x>18)return PAL.skinD;
+ return PAL.skin;});
+/* membros: pontos em coordenadas do osso (u ao longo, v atravessado) */
+function limbPoints(part,width,color){
+ const pts=[];
+ for(let u=0;u<=1.001;u+=0.045)for(let v=-1;v<=1.001;v+=0.34){
+  if(Math.abs(v)>0.86&&(u<0.04||u>0.96))continue;
+  pts.push({u,v:v*width/2,col:color(u,v),ch:LETTERS[letterIdx++%LETTERS.length],ph:(u*9+v*3)%6.28});
+ }
+ parts[part]=pts;
 }
+limbPoints('manArmIn',19,u=>u>0.88?PAL.skin:PAL.suit);
+limbPoints('manArmOut',19,u=>u>0.88?PAL.skin:PAL.suitD);
+limbPoints('womanArmIn',15,u=>u>0.86?PAL.skin:(u<0.22?PAL.dressD:PAL.skin));
+limbPoints('womanArmOut',15,u=>u>0.86?PAL.skin:(u<0.22?PAL.dressD:PAL.skin));
+limbPoints('manLegL',33,()=>PAL.suitD);
+limbPoints('manLegR',33,()=>PAL.suit);
+function shoePoints(part){grid(part,-24,24,-10,10,4.8,(x,y)=>(x/23)**2+(y/9)**2<=1,()=>PAL.shoe);}
+shoePoints('manShoeL');shoePoints('manShoeR');shoePoints('womanShoeL');shoePoints('womanShoeR');
+const totalPoints=Object.values(parts).reduce((a,p)=>a+p.length,0);
 
 /* ---------- fundo romântico ---------- */
 const stars=Array.from({length:110},(_,i)=>({x:(i*173.3)%W,y:(i*97.7)%560,r:0.8+(i%3)*0.6,ph:i*1.7}));
@@ -151,6 +113,120 @@ function heart(x,y,s,col,a){ctx.save();ctx.globalAlpha=a;ctx.fillStyle=col;ctx.t
  ctx.bezierCurveTo(-s*1.3,0,-s*0.7,-s*1.1,0,-s*0.35);
  ctx.bezierCurveTo(s*0.7,-s*1.1,s*1.3,0,0,s*0.9);ctx.fill();ctx.restore();}
 
+/* ---------- rig: poses-chave, easing, IK de dois ossos ---------- */
+const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
+const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
+const lerp=(a,b,u)=>a+(b-a)*u;
+function ik(a,b,l1,l2,pole){
+ let dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||0.001;
+ const max=l1+l2-0.5; if(d>max){dx*=max/d;dy*=max/d;d=max;}
+ const cosA=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),ang=Math.atan2(dy,dx)+pole*Math.acos(cosA);
+ return [a[0]+Math.cos(ang)*l1,a[1]+Math.sin(ang)*l1];
+}
+function pose(t){
+ const bar=((t%24)+24)%24, beat=t*Math.PI*2/3;       // valsa 3/4, compasso de 3s
+ const sway=Math.sin(beat), bob=Math.abs(Math.sin(beat));
+ const travelX=Math.sin(t*Math.PI*2/12)*20;          // desliza pelo salão
+ const cx=258+travelX, floorY=765;
+ const spin=smooth(6,6.7,bar)*(1-smooth(8.3,9,bar));
+ const spinU=clamp((bar-6.2)/2.2,0,1), spinAng=spinU*Math.PI*2;
+ const dip=smooth(15,15.9,bar)*(1-smooth(17.1,18,bar));
+ const manPelvis=[cx-58+sway*7,570-bob*7];
+ const womanAxisX=cx+58-sway*7+Math.sin(spinAng)*26*spin-dip*8;
+ const womanPelvis=[womanAxisX,574-Math.abs(Math.sin(beat+0.9))*7+dip*8];
+ const manLean=0.045*sway+0.10*dip, womanLean=-0.045*sway+0.30*dip;
+ const rotPt=(o,x,y,a)=>[o[0]+x*Math.cos(a)-y*Math.sin(a),o[1]+x*Math.sin(a)+y*Math.cos(a)];
+ const manShoulderC=rotPt(manPelvis,0,-156,manLean);
+ const womanShoulderC=rotPt(womanPelvis,0,-150,womanLean);
+ const manHead=rotPt(manPelvis,3,-190,manLean);
+ const womanHead=rotPt(womanPelvis,-3,-182,womanLean);
+ const squeeze=lerp(1,0.42+0.58*Math.abs(Math.cos(spinAng)),spin);
+ const hand=[lerp(cx+sway*9,womanAxisX,spin*0.85)+dip*22,386-bob*8-spin*62-dip*14];
+ const manShIn=rotPt(manPelvis,38,-150,manLean), manShOut=rotPt(manPelvis,-38,-150,manLean);
+ const womanShIn=rotPt(womanPelvis,-32*squeeze,-144,womanLean);
+ const womanShOut=rotPt(womanPelvis,32*squeeze,-144,womanLean);
+ const manFree=[cx-92+Math.sin(beat-0.7)*11,502+Math.cos(beat-0.7)*13];
+ const womanFree=[womanAxisX+68*squeeze+Math.sin(beat+2.2)*10,498+Math.cos(beat+2.2)*12+dip*16];
+ /* pés da valsa: plantam, levantam e trocam no ritmo */
+ function foot(base,phase,range){
+  const u=((t/3+phase)%1+1)%1, step=Math.sin(u*Math.PI*2);
+  return {pos:[base+step*range,floorY-Math.max(0,Math.sin(u*Math.PI*2+0.8))*13],lift:Math.max(0,Math.sin(u*Math.PI*2+0.8))};
+ }
+ const manHipL=[manPelvis[0]-17,manPelvis[1]+4],manHipR=[manPelvis[0]+17,manPelvis[1]+4];
+ const manFootL=foot(cx-92,0,17), manFootR=foot(cx-24,0.5,17);
+ const womanFootL=foot(womanAxisX-38*squeeze,0.25,11), womanFootR=foot(womanAxisX+38*squeeze,0.75,11);
+ return {t,bar,beat,sway,bob,cx,floorY,spin,spinAng,dip,squeeze,
+  manPelvis,womanPelvis,manLean,womanLean,manHead,womanHead,hand,
+  manShIn,manShOut,womanShIn,womanShOut,manFree,womanFree,
+  manElbowIn:ik(manShIn,hand,76,72,-1),womanElbowIn:ik(womanShIn,hand,72,68,1),
+  manElbowOut:ik(manShOut,manFree,76,72,1),womanElbowOut:ik(womanShOut,womanFree,72,68,-1),
+  manHipL,manHipR,manFootL,manFootR,womanFootL,womanFootR,
+  manKneeL:ik(manHipL,manFootL.pos,101,101,1),manKneeR:ik(manHipR,manFootR.pos,101,101,1)};
+}
+
+/* ---------- desenho das partes ---------- */
+let sparseMode=false;
+function drawRigid(name,origin,angle,scaleX,alpha,t,extra){
+ const pts=parts[name],cos=Math.cos(angle),sin=Math.sin(angle);
+ for(let i=0;i<pts.length;i++){const p=pts[i]; if(sparseMode&&i%3)continue;
+  let x=p.x*scaleX,y=p.y;
+  if(extra){const e=extra(p);x+=e[0];y+=e[1];}
+  const wx=origin[0]+x*cos-y*sin, wy=origin[1]+x*sin+y*cos;
+  ctx.globalAlpha=(0.86+0.14*Math.sin(t*2.2+p.ph))*alpha;ctx.fillStyle=p.col;
+  ctx.fillText(p.ch,wx,wy);
+ }
+}
+function drawLimb(name,a,mid,b,alpha,t){
+ const pts=parts[name];
+ for(let i=0;i<pts.length;i++){const p=pts[i]; if(sparseMode&&i%3)continue;
+  let x,y;
+  if(p.u<0.5){const u=p.u*2;x=lerp(a[0],mid[0],u);y=lerp(a[1],mid[1],u);
+   const dx=mid[0]-a[0],dy=mid[1]-a[1],d=Math.hypot(dx,dy)||1;
+   x+=-dy/d*p.v;y+=dx/d*p.v;}
+  else{const u=(p.u-0.5)*2;x=lerp(mid[0],b[0],u);y=lerp(mid[1],b[1],u);
+   const dx=b[0]-mid[0],dy=b[1]-mid[1],d=Math.hypot(dx,dy)||1;
+   x+=-dy/d*p.v;y+=dx/d*p.v;}
+  ctx.globalAlpha=(0.86+0.14*Math.sin(t*2.2+p.ph))*alpha;ctx.fillStyle=p.col;
+  ctx.fillText(p.ch,x,y);
+ }
+}
+function drawCouple(P,alpha,t,sparse=false){
+ ctx.font='700 7.9px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ const step=sparse?3:1;
+ const drawPart=(fn)=>{if(!sparse)fn();};
+ /* pernas e braço livre dele atrás; depois ela; mãos juntas na frente */
+ drawLimb('manLegL',P.manHipL,P.manKneeL,[P.manFootL.pos[0],P.manFootL.pos[1]-8],alpha,t);
+ drawLimb('manLegR',P.manHipR,P.manKneeR,[P.manFootR.pos[0],P.manFootR.pos[1]-8],alpha,t);
+ drawRigid('manShoeL',[P.manFootL.pos[0]+4,P.manFootL.pos[1]-5],0,1,alpha,t);
+ drawRigid('manShoeR',[P.manFootR.pos[0]+4,P.manFootR.pos[1]-5],0,1,alpha,t);
+ drawLimb('manArmOut',P.manShOut,P.manElbowOut,P.manFree,alpha,t);
+ drawRigid('manTorso',P.manPelvis,P.manLean,1,alpha,t);
+ drawRigid('manHead',P.manHead,P.manLean*0.8,1,alpha,t);
+ /* ela: cabelo com atraso, saia com follow-through, tronco e rosto rígidos */
+ const hairLag=Math.sin(P.beat-1.1)*5;
+ drawRigid('womanHair',[P.womanHead[0]+hairLag*0.4,P.womanHead[1]+8],P.womanLean*0.8,P.squeeze,alpha,t,
+  p=>[hairLag*Math.max(0,p.y)/58,0]);
+ drawRigid('womanShoeL',[P.womanFootL.pos[0],P.womanFootL.pos[1]-5],0,1,alpha,t);
+ drawRigid('womanShoeR',[P.womanFootR.pos[0],P.womanFootR.pos[1]-5],0,1,alpha,t);
+ const flare=1+P.spin*0.34;
+ drawRigid('womanSkirt',P.womanPelvis,P.womanLean*0.35,P.squeeze*flare,alpha,t,p=>{
+  const k=p.y/198,lag=Math.sin(P.beat-0.8-k*1.3);
+  return [lag*17*k*k,-Math.abs(lag)*7*k*k];});
+ drawRigid('womanTorso',P.womanPelvis,P.womanLean,P.squeeze,alpha,t);
+ drawRigid('womanHead',P.womanHead,P.womanLean*0.8,P.squeeze,alpha,t);
+ drawLimb('womanArmOut',P.womanShOut,P.womanElbowOut,P.womanFree,alpha,t);
+ /* braços internos até a MESMA mão: nunca se separam */
+ drawLimb('manArmIn',P.manShIn,P.manElbowIn,P.hand,alpha,t);
+ drawLimb('womanArmIn',P.womanShIn,P.womanElbowIn,P.hand,alpha,t);
+ if(location.search.includes('rig=1')){
+  ctx.globalAlpha=0.9;ctx.strokeStyle='#7fffd4';ctx.lineWidth=2;
+  const bones=[[P.manPelvis,P.manHead],[P.womanPelvis,P.womanHead],
+   [P.manShIn,P.manElbowIn],[P.manElbowIn,P.hand],[P.womanShIn,P.womanElbowIn],[P.womanElbowIn,P.hand],
+   [P.manHipL,P.manKneeL],[P.manKneeL,P.manFootL.pos],[P.manHipR,P.manKneeR],[P.manKneeR,P.manFootR.pos]];
+  for(const [a,b] of bones){ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+ }
+}
+
 function draw(t){
  const s=Math.min(cv.width/W,cv.height/H);
  ctx.setTransform(1,0,0,1,0,0);
@@ -158,139 +234,34 @@ function draw(t){
  bg.addColorStop(0,'#1b0f33');bg.addColorStop(0.55,'#2a1240');bg.addColorStop(1,'#12081f');
  ctx.fillStyle=bg;ctx.fillRect(0,0,cv.width,cv.height);
  ctx.setTransform(s,0,0,s,(cv.width-W*s)/2,(cv.height-H*s)/2);
-
- // estrelas / brilhinhos
  for(const st of stars){ctx.globalAlpha=0.25+0.55*Math.abs(Math.sin(t*0.8+st.ph));
    ctx.fillStyle='#ffe9c9';ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,7);ctx.fill();}
  ctx.globalAlpha=1;
- // lua suave
  const moon=ctx.createRadialGradient(452,110,8,452,110,90);
  moon.addColorStop(0,'rgba(255,240,200,0.95)');moon.addColorStop(0.35,'rgba(255,230,180,0.35)');
  moon.addColorStop(1,'rgba(255,230,180,0)');
  ctx.fillStyle=moon;ctx.fillRect(350,0,190,220);
  ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(452,110,26,0,7);ctx.fill();
- 
-
- // feixe de luz sobre o casal
  const spot=ctx.createRadialGradient(270,470,40,270,470,380);
  spot.addColorStop(0,'rgba(255,214,170,0.30)');spot.addColorStop(1,'rgba(255,214,170,0)');
  ctx.fillStyle=spot;ctx.fillRect(0,60,W,760);
-
- // chão com reflexo
- const floorY=758;
+ const floorY=765;
  const fl=ctx.createLinearGradient(0,floorY,0,H);
  fl.addColorStop(0,'rgba(90,50,110,0.55)');fl.addColorStop(1,'rgba(18,8,31,0)');
  ctx.fillStyle=fl;ctx.fillRect(0,floorY,W,H-floorY);
  ctx.fillStyle='rgba(255,205,160,0.35)';ctx.fillRect(30,floorY,W-60,2);
 
- /* ===== casal dançando valsa de verdade =====
-    Ritmo 3/4: um compasso a cada 3s (junto com cada linha da legenda).
-    O casal desliza pelo salão, gira um em volta do outro, sobe e desce
-    nos tempos da valsa, e cada parte do corpo acompanha com seu atraso. */
- const beat=t*Math.PI*2/3;                          // timing 3/4 da valsa
- const orbit=t*Math.PI*2/12;                        // giro completo a cada 12s
- const phase=(t%3)/3;
- const anticipation=Math.exp(-Math.pow((phase-0.88)/0.10,2)); // agacha antes de subir
- const accent=Math.pow(Math.sin(beat-Math.PI/2)*0.5+0.5,1.35);
- const travelX=Math.sin(orbit)*34;                  // arco pelo salão
- const travelY=Math.cos(orbit*2)*4;                 // arco vertical do deslocamento
- const depth=1+0.04*Math.sin(orbit+1.2);            // perspectiva: frente/trás
- const lift=accent*10-anticipation*4+Math.sin(beat*2)*1.4;
- const squashY=1-anticipation*0.022+accent*0.012;   // squash leve nas poses-chave
- const squashX=1+anticipation*0.016-accent*0.008;
- const lean=Math.sin(orbit)*0.05+Math.sin(beat)*0.008;
- const cx=270, baseY=752;
- // sombra acompanha o casal e encolhe quando ele sobe
- ctx.save();ctx.globalAlpha=0.16-lift*0.006;
- ctx.beginPath();ctx.ellipse(cx+travelX,floorY+12,(178-lift*2.2)*depth,15,0,0,7);
+ const P=pose(t);
+ ctx.save();ctx.translate(P.cx,floorY);ctx.scale(1.06,1.06);ctx.translate(-P.cx,-floorY);
+ ctx.save();ctx.globalAlpha=0.15;
+ ctx.beginPath();ctx.ellipse(P.cx,floorY+12,168-P.bob*10,15,0,0,7);
  ctx.fillStyle='#ffb7cd';ctx.fill();ctx.restore();
-
- function dancePoint(p,tt=t){
-   const beat=tt*Math.PI*2/3, orbit=tt*Math.PI*2/12;
-   let x=p.x, y=p.y;
-   // giro um em volta do outro: quem vem pra frente cresce um pouquinho
-   const front=p.woman?Math.sin(orbit):-Math.sin(orbit);
-   const px=p.woman?336:220;                        // eixo de cada um
-   if(!p.joined&&!p.waist){                          // mãos/cintura não se separam
-     const grow=1+front*0.05;
-     const foreshorten=0.96+0.04*Math.abs(Math.cos(orbit+(p.woman?0:Math.PI)));
-     x=px+(x-px)*grow*foreshorten;
-     x+=(p.woman?1:-1)*Math.cos(orbit)*11;          // trocam de lado no giro
-     y+=front*4;
-   }
-   // vestido rodando com atraso: a barra abre e balança depois do corpo
-   if(p.skirt){
-     const k=Math.min((p.y-428)/310,1);             // 0 na cintura, 1 na barra
-     const lag=0.7+k*1.1+Math.abs(p.x-336)/180;          // overlapping por camada
-     const flare=1+k*(0.11+0.10*Math.sin(beat-lag));
-     x=336+(x-336)*flare+Math.sin(beat-lag-0.5)*18*k*k;
-     y-=k*k*(4+5*Math.sin(beat-lag+0.3));
-   }
-   // passos dele: pernas alternam, sapato sai do chão no tempo
-   if(p.legs){
-     const side=p.x<228?0:Math.PI;
-     const k=Math.min((p.y-512)/220,1);
-     x+=Math.sin(beat+side)*11*k;
-     y-=Math.max(0,Math.sin(beat+side+0.7))*7*k;
-   }
-   // sapatilhas dela aparecendo e sumindo sob a saia, no ritmo
-   if(p.shoe&&p.woman){
-     const side=p.x<345?0:Math.PI;
-     x+=Math.sin(beat+side)*8;
-     y-=Math.max(0,Math.sin(beat+side+0.7))*5;
-   }
-   // mãos juntas desenhando um arco suave no alto
-   if(p.joined){
-     x+=Math.sin(beat*0.5)*10;                      // arco das mãos juntas
-     y+=(Math.cos(beat*0.5)-1)*5+Math.sin(beat+0.6)*5-3;
-   }
-   // cabelo com follow-through: pontas atrasam em relação à cabeça
-   if(p.hair){
-     const k=Math.min(Math.max((p.y-238)/110,0),1);
-     x+=Math.sin(beat-0.9-k*0.7)*(p.woman?7:4)*k;
-     y+=Math.cos(beat-0.7)*2.5*k;
-   }
-   // cabecinhas se olhando: inclinam um pro outro e balançam de leve
-   if(p.head){
-     const neckX=p.woman?336:220, neckY=338;
-     const tilt=(p.woman?-1:1)*(0.05+0.035*Math.sin(beat*0.5+(p.woman?0.9:0)));
-     const dx=x-neckX, dy=y-neckY;
-     x=neckX+dx*Math.cos(tilt)-dy*Math.sin(tilt);
-     y=neckY+dx*Math.sin(tilt)+dy*Math.cos(tilt)+Math.sin(beat+(p.woman?0.5:0))*2;
-   }
-   // corpo inteiro inclina nas curvas, mais no alto que nos pés
-   x+=(baseY-y)*lean;
-   return [x,y];
- }
- function drawCouple(alphaMul,tt=t,trailOnly=false){
-   ctx.font='700 8.2px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
-   const womanFront=Math.sin(tt*Math.PI*2/12)>=0;   // quem está na frente no giro
-   const ordered=points.slice().sort((a,b)=>(a.woman===womanFront?1:-1)-(b.woman===womanFront?1:-1));
-   for(const p of ordered){
-     if(trailOnly&&!(p.skirt||p.hair||p.joined))continue; // trilha só do que balança
-     const [x,y]=dancePoint(p,tt);
-     const tw=0.82+0.18*Math.sin(tt*2.2+p.ph);
-     ctx.globalAlpha=tw*alphaMul;ctx.fillStyle=p.col;
-     ctx.fillText(p.ch,x,y);
-   }
- }
- ctx.save();
- ctx.translate(cx+travelX,baseY-lift+travelY);
- ctx.scale(1.22*depth*squashX,1.22*depth*squashY);
- ctx.translate(-cx,-baseY);
- drawCouple(0.10,t-0.24,true);                      // trilha de movimento
- drawCouple(0.16,t-0.12,true);
- drawCouple(1);
- ctx.restore();
- // reflexo das letras no chão, acompanhando a dança
- ctx.save();
- ctx.translate(cx+travelX,floorY+8);
- ctx.scale(1.22*depth,-0.20*depth);
- ctx.translate(-cx,-baseY);
- drawCouple(0.08);
+ /* reflexo discreto no chão */
+ ctx.save();ctx.translate(0,floorY+10);ctx.scale(1,-0.18);ctx.translate(0,-floorY);
+ sparseMode=true;drawCouple(P,0.10,t,true);sparseMode=false;ctx.restore();
+ drawCouple(P,1,t);
  ctx.restore();ctx.globalAlpha=1;
 
- // pétalas e corações caindo devagar
  for(const p of petals){
    const yy=((p.y+t*p.v)%(H+40))-20, xx=p.x+Math.sin(t*0.7+p.ph)*22;
    if(p.heart)heart(xx,yy,p.s*0.7,'#ff8fab',0.5);
@@ -299,8 +270,6 @@ function draw(t){
      ctx.beginPath();ctx.ellipse(0,0,p.s*0.65,p.s*0.36,0,0,7);ctx.fill();ctx.restore();}
  }
  ctx.globalAlpha=1;
-
- /* ===== legenda: uma linha por vez, ritmo calmo (3s cada) ===== */
  const cycle=LINES.length*3, lt=t%cycle, idx=Math.floor(lt/3), ft=lt-idx*3;
  const aIn=Math.min(ft/0.9,1), aOut=Math.min((3-ft)/0.7,1), alpha=Math.min(aIn,aOut);
  const rise=(1-aIn)*14;
@@ -309,9 +278,7 @@ function draw(t){
  ctx.shadowColor='rgba(255,170,200,0.8)';ctx.shadowBlur=18;
  ctx.fillStyle='#fff6e8';ctx.font='italic 600 34px Georgia,serif';
  ctx.fillText(LINES[idx],W/2,862+rise);
- ctx.shadowBlur=0;
- ctx.restore();
- // pontinhos do progresso das linhas
+ ctx.shadowBlur=0;ctx.restore();
  for(let i=0;i<LINES.length;i++){
    ctx.globalAlpha=i===idx?0.95:0.30;ctx.fillStyle=i===idx?'#ffb7cd':'#ffffff';
    ctx.beginPath();ctx.arc(W/2+(i-(LINES.length-1)/2)*20,918,i===idx?4.5:3,0,7);ctx.fill();
@@ -323,5 +290,6 @@ function frame(now){if(!running)return;draw((now-start)/1000);requestAnimationFr
 window.__pause=()=>{running=false;};
 requestAnimationFrame(frame);
 window.__seek=t=>{draw(t);};
-window.__points=points.length;
+window.__points=totalPoints;
+window.__pose=t=>pose(t);
 </script></body></html>
